@@ -18,6 +18,8 @@ interface FacultySessionScreenProps {
   subjectName: string;
   correctCode: string;
   presentCount: number;
+  /** Approved students in the class; draws one square for each */
+  totalEnrolled?: number;
   /** Seconds the attendance window stays open (from the server) */
   duration: number;
   ending: boolean;
@@ -29,6 +31,7 @@ export function FacultySessionScreen({
   subjectName,
   correctCode,
   presentCount,
+  totalEnrolled = 0,
   duration,
   ending,
   onEndSession,
@@ -49,6 +52,8 @@ export function FacultySessionScreen({
 
   const digits = String(correctCode).split('');
   const digitSize = digits.length <= 4 ? 52 : digits.length <= 6 ? 38 : 26;
+  // Squares shrink for a big class so the whole room stays on screen
+  const seatSize = totalEnrolled > 90 ? 9 : totalEnrolled > 48 ? 12 : 16;
 
   return createPortal(
     <div
@@ -89,8 +94,25 @@ export function FacultySessionScreen({
             </div>
             <div className="flex items-center bg-success-bg text-success px-4 h-10 rounded-full mt-5 text-[15px] font-bold">
               <Users size={16} className="mr-2" />
-              {presentCount} marked present
+              {totalEnrolled > 0 ? `${presentCount} of ${totalEnrolled} marked present` : `${presentCount} marked present`}
             </div>
+
+            {/* The room: one square per enrolled student, filling in as they mark */}
+            {totalEnrolled > 0 && (
+              <div
+                className="flex flex-wrap justify-center mt-4 px-2"
+                role="img"
+                aria-label={`${presentCount} of ${totalEnrolled} students present`}
+              >
+                {Array.from({ length: totalEnrolled }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`rounded-[3px] transition-colors ${i < presentCount ? 'bg-success' : 'bg-light-border'}`}
+                    style={{ width: seatSize, height: seatSize, margin: 2.5 }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col items-center mt-8">
@@ -155,7 +177,7 @@ export function AttendanceSummarySheet({ sessionId, attendances: initial, onClos
       open={sessionId !== null}
       onClose={onClose}
       title="Lecture Summary"
-      subtitle={`${attendances.length} ${attendances.length === 1 ? 'student' : 'students'} in this class`}
+      subtitle={`${attendances.length} ${attendances.length === 1 ? 'student' : 'students'} in this subject`}
       tall
     >
       <div className="flex gap-3 mb-4 shrink-0">

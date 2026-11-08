@@ -147,4 +147,6 @@ export interface LeaveRequest {
   createdAt: string;
   /** Who asked */
   student?: { id: number; name: string | null; rollNo: string | null; prn: string | null };
+  /** Which subject (only on the list of pending requests across all subjects) */
+  subject?: { id: number; name: string; code: string; type: 'theory' | 'practical' };
 }

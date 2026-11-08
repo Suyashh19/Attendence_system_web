@@ -2,7 +2,7 @@
 
 Faculty-only web version of the Attendance System, for faculty on iPhone until a native iOS build exists. Students keep using the mobile app; the backend refuses student accounts here.
 
-It follows the mobile app's faculty screens, currently v1.2.0.
+It follows the mobile app's faculty screens, currently v1.2.3.
 
 Same backend (Render) and database (Neon) as the mobile app.
 
@@ -10,14 +10,16 @@ Same backend (Render) and database (Neon) as the mobile app.
 
 - Sign in (faculty only), reset password
 - Subjects: create, edit, duplicate, share the join code and delete (the warning says how many lectures, records and students go with it)
-- Academic year and Odd/Even semester on every subject; search and filters by type, year and semester; the list opens on the running year and semester
-- Start attendance: full-screen code, countdown and live present count; the screen stays on while the code is showing
-- Lecture summary after each session, with tap-to-correct statuses
-- Per subject: students with attendance %, enrollment requests (with Approve all), leave requests (Approve, Reject with a note, Approve all, Take back), past lectures
+- Academic year and Odd/Even semester on every subject (the year is required). The Subjects tab is laid out as year > semester folders with Theory/Practical chips, opens on the running semester (or the year list, in Settings), and the search box looks across every year
+- Start attendance: full-screen code, countdown and a live "X of N present" count with one square per student; the screen stays on while the code is showing. The attendance time (10-15 s) and the confirmation before starting are set in Settings
+- Lecture summary after each session, with tap-to-correct statuses. Lecture pages have search and Needs review / Absent filters, and ask before overriding an excused student
+- Per subject: students with attendance % (Below 75% filter, Lowest first sort), enrollment requests (with Approve all), leave requests (Approve, Reject with a note, Approve all, Take back), past lectures; Edit, Make a copy and Delete sit in an options menu
+- Leave requests inbox: every waiting request across all subjects, reachable from the card on the Subjects tab
 - Approved leave shows as Excused and is left out of attendance percentages
-- Reports: recent classes (search by subject or date, filters) and Excel downloads with quick date ranges
-- Profile: change password with a code emailed to the account, sign out, delete account (needs the password)
-- Faculty sign-up with an email code (any email address)
+- Reports: a semester switcher (year, then semester, or All time) scopes both Recent lectures (search by subject or date, filters) and Excel downloads with quick date ranges
+- Settings: change password (current password, or a code emailed to the account), the college's semester months, attendance time, ask before starting, where Subjects opens. Kept in this browser
+- Profile: Settings, sign out, contact support, privacy policy, delete account (needs the password)
+- Faculty sign-up with an email code (any email address); code screens have a resend timer and Use a different email
 
 Not on the web: student sign-up and moving an account to a new phone (app only).
 

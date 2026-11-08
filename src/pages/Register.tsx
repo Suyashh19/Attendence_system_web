@@ -7,6 +7,7 @@ import { sendSignupOtp, registerFaculty, loginUser } from '../lib/auth';
 import { getErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { AuthShell } from './Login';
+import { useCooldown } from '../hooks/useCooldown';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,6 +23,7 @@ export default function RegisterPage() {
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldown, startCooldown] = useCooldown();
 
   const onSendCode = async (e: FormEvent) => {
     e.preventDefault();
@@ -36,6 +38,7 @@ export default function RegisterPage() {
       await sendSignupOtp(email.trim());
       toast(`We sent a 6-digit code to ${email.trim()}`);
       setStep('code');
+      startCooldown();
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to send the code.'));
     } finally {
@@ -64,8 +67,10 @@ export default function RegisterPage() {
   };
 
   const resend = async () => {
+    if (cooldown > 0) return;
     try {
       await sendSignupOtp(email.trim());
+      startCooldown();
       toast('A new code is on its way.');
     } catch (err) {
       toast(getErrorMessage(err, 'Failed to send the code.'), 'error');
@@ -128,11 +133,11 @@ export default function RegisterPage() {
           {error && <ErrorBox text={error} />}
           <Button title="Create Account" type="submit" loading={loading} className="mt-4 w-full" />
           <div className="flex justify-between mt-5 text-sm font-semibold">
-            <button type="button" onClick={() => { setStep('details'); setError(''); }} className="text-light-muted">
-              Change details
+            <button type="button" onClick={() => { setOtp(''); setStep('details'); setError(''); }} className="text-light-muted">
+              Use a different email
             </button>
-            <button type="button" onClick={resend} className="text-primary">
-              Resend code
+            <button type="button" onClick={resend} disabled={cooldown > 0} className={cooldown > 0 ? 'text-light-muted' : 'text-primary'}>
+              {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
             </button>
           </div>
         </form>

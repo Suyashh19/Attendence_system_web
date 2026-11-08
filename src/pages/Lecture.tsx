@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Users } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Users, Search, XCircle, ArrowLeftRight } from 'lucide-react';
 import { getSessionDetails, editAttendanceRecord } from '../lib/attendance';
 import { getErrorMessage } from '../lib/api';
 import { MIN_ATTENDANCE_PERCENT } from '../theme';
 import { ScreenHeader } from '../components/Layout';
-import { Avatar, Button, Card, EmptyState, ProgressRing, SectionLabel, StatusPill } from '../components/ui';
+import { Avatar, Button, Card, Chip, EmptyState, ProgressRing, SectionLabel, StatusPill } from '../components/ui';
 import { ListSkeleton } from '../components/Skeleton';
-import { toast } from '../components/Dialog';
+import { confirmDialog, toast } from '../components/Dialog';
 import type { SessionDetailsResponse } from '../types';
 
 /** One lecture's roster; tap a status to correct it. */
@@ -35,6 +35,10 @@ export default function LecturePage() {
     });
 
   const detailsKey = ['session-details', sessionId];
+
+  // Finding students quickly: search by name, PRN or roll, and show only the ones that need a look
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'INVALID' | 'ABSENT' | null>(null);
 
   // The new status shows at once; the server catches up in the background and the old one returns if it refuses
   const editMutation = useMutation({
@@ -69,6 +73,20 @@ export default function LecturePage() {
     },
   });
 
+  const toggleStatus = async (studentId: number, currentStatus: string, name?: string | null) => {
+    // An excused student has approved leave: do not overwrite that with a stray tap
+    if (currentStatus === 'EXCUSED') {
+      const ok = await confirmDialog({
+        title: 'Student is excused',
+        message: `${name || 'This student'} has approved leave for this lecture. Mark them present anyway?`,
+        confirmLabel: 'Mark present',
+      });
+      if (ok) editMutation.mutate({ studentId, status: 'PRESENT' });
+      return;
+    }
+    editMutation.mutate({ studentId, status: currentStatus === 'PRESENT' ? 'ABSENT' : 'PRESENT' });
+  };
+
   if (isLoading) {
     return (
       <div>
@@ -98,11 +116,20 @@ export default function LecturePage() {
   const rate = students.length > 0 ? Math.round((presentCount / students.length) * 100) : 0;
   const good = rate >= MIN_ATTENDANCE_PERCENT;
 
+  const needle = query.trim().toLowerCase();
+  const shown = students.filter((s) => {
+    if (statusFilter && s.status !== statusFilter) return false;
+    if (!needle) return true;
+    return [s.name, s.prn, s.rollNo].some((v) => v && String(v).toLowerCase().includes(needle));
+  });
+  const invalidCount = students.filter((s) => s.status === 'INVALID').length;
+  const absentCount = students.filter((s) => s.status === 'ABSENT').length;
+
   return (
     <div>
       <ScreenHeader
         title={session.subjectName}
-        subtitle={new Date(session.date).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+        subtitle={new Date(session.date).toLocaleString('en-GB', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
         back
       />
 
@@ -121,12 +148,48 @@ export default function LecturePage() {
           </div>
         </Card>
 
+        {students.length > 0 && (
+          <div className="mb-4">
+            <div className="flex items-center bg-light-card border border-light-border rounded-2xl px-4 h-[52px] mb-3 focus-within:border-primary">
+              <Search size={18} className="text-light-subtle mr-2.5 shrink-0" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by name, PRN or roll no."
+                autoCorrect="off"
+                className="flex-1 min-w-0 bg-transparent outline-none text-light-text font-medium placeholder:text-light-subtle"
+              />
+              {query && (
+                <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="text-light-subtle">
+                  <XCircle size={18} />
+                </button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Chip
+                label={`Needs review · ${invalidCount}`}
+                icon={AlertCircle}
+                tone="danger"
+                selected={statusFilter === 'INVALID'}
+                onClick={() => setStatusFilter(statusFilter === 'INVALID' ? null : 'INVALID')}
+              />
+              <Chip
+                label={`Absent · ${absentCount}`}
+                icon={XCircle}
+                selected={statusFilter === 'ABSENT'}
+                onClick={() => setStatusFilter(statusFilter === 'ABSENT' ? null : 'ABSENT')}
+              />
+            </div>
+          </div>
+        )}
+
         <SectionLabel className="mb-3 ml-1">STUDENTS · TAP A STATUS TO CHANGE IT</SectionLabel>
 
-        {students.length === 0 ? (
-          <EmptyState icon={Users} text="No students enrolled in this subject." />
+        {shown.length === 0 ? (
+          <EmptyState icon={Users} text={students.length > 0 ? 'No students match.' : 'No students enrolled in this subject.'} />
         ) : (
-          students.map((item) => (
+          shown.map((item) => (
             <Card key={item.id} className="p-4 mb-3 flex items-center">
               <Avatar name={item.name} size={44} />
               <div className="flex-1 min-w-0 mx-3">
@@ -145,11 +208,13 @@ export default function LecturePage() {
               </div>
               <button
                 type="button"
-                onClick={() => editMutation.mutate({ studentId: item.id, status: item.status === 'PRESENT' ? 'ABSENT' : 'PRESENT' })}
+                onClick={() => toggleStatus(item.id, item.status, item.name)}
                 disabled={saving.has(item.id)}
                 aria-label={`${item.name} is ${item.status}. Tap to change.`}
+                className="flex items-center"
               >
                 <StatusPill status={item.status} edited={item.editedByFaculty} />
+                <ArrowLeftRight size={14} className="text-light-subtle ml-1.5" />
               </button>
             </Card>
           ))

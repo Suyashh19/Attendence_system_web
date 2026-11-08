@@ -16,11 +16,14 @@ import {
   activeFilterCount,
   applyClassFilters,
   buildClassList,
-  defaultFilters,
   filterSummary,
   yearChoices,
   type ClassFilters,
 } from '../utils/classesView';
+import { ALL_TIME, defaultScope, inScope, scopeOptions } from '../utils/semesterScope';
+import { semesterSpanLabel } from '../utils/academicYear';
+import { useSettingsStore } from '../store/settingsStore';
+import { SemesterSwitcher, type SemesterItem } from '../components/SemesterSwitcher';
 import { applyRecentFilters, groupSessionsByDate, recentSummary } from '../utils/recentView';
 
 type ReportsTab = 'reports' | 'recent';
@@ -28,13 +31,17 @@ type ReportsTab = 'reports' | 'recent';
 /** Recent lectures and Excel downloads (the faculty's History tab in the app). */
 export default function ReportsPage() {
   const navigate = useNavigate();
+  // Redraw when the semester months change
+  useSettingsStore((s) => s.calendar);
   const [tab, setTab] = useState<ReportsTab>('reports');
   const [exportFor, setExportFor] = useState<number | undefined>(undefined);
   const [showExport, setShowExport] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
-  // Download reports: null = not touched yet, so the list opens on the running academic year and term
+  // The semester being viewed. Untouched = the running one, else the newest there is.
+  const [chosenScope, setChosenScope] = useState<string | null>(null);
+  // Download reports
   const [query, setQuery] = useState('');
   const [chosenFilters, setChosenFilters] = useState<ClassFilters | null>(null);
   // Recent classes
@@ -44,9 +51,28 @@ export default function ReportsPage() {
   const { data: recent = [], isLoading: recentLoading } = useQuery({ queryKey: ['recent-sessions'], queryFn: () => getRecentSessions() });
   const { data: subjects = [] } = useQuery({ queryKey: ['subjects'], queryFn: getMySubjects });
 
-  const filters = useMemo(() => chosenFilters ?? defaultFilters(subjects), [chosenFilters, subjects]);
+  const spanBySubject = useMemo(() => new Map(subjects.map((s) => [Number(s.id), s.span])), [subjects]);
+  const scopeOpts = useMemo(() => scopeOptions(subjects, spanBySubject), [subjects, spanBySubject]);
+  const scope =
+    chosenScope && (chosenScope === ALL_TIME || scopeOpts.some((o) => o.key === chosenScope)) ? chosenScope : defaultScope(scopeOpts);
+  const scopeLabel = scope === ALL_TIME ? 'All time' : (scopeOpts.find((o) => o.key === scope)?.label ?? 'All time');
+  const scopedSubjects = useMemo(() => inScope(subjects, scope, spanBySubject), [subjects, scope, spanBySubject]);
+  const semesterItems = useMemo<SemesterItem[]>(
+    () =>
+      scopeOpts.map((o) => ({
+        key: o.key,
+        label: o.label,
+        dates: semesterSpanLabel(o.key) ?? 'No academic year set',
+        subjects: inScope(subjects, o.key, spanBySubject).length,
+      })),
+    [scopeOpts, subjects, spanBySubject]
+  );
+  const allItem: SemesterItem = { key: ALL_TIME, label: 'All time', dates: 'Every semester', subjects: subjects.length };
+
+  // Type is the only filter left in the sheet; year and semester come from the switcher
+  const filters = chosenFilters ?? NO_FILTERS;
   const filterCount = activeFilterCount(filters);
-  const filteredSubjects = useMemo(() => applyClassFilters(subjects, filters, query), [subjects, filters, query]);
+  const filteredSubjects = useMemo(() => applyClassFilters(scopedSubjects, filters, query), [scopedSubjects, filters, query]);
   const reportEntries = useMemo(() => buildClassList(filteredSubjects, null), [filteredSubjects]);
   const clearReportFilters = () => {
     setChosenFilters(NO_FILTERS);
@@ -54,10 +80,11 @@ export default function ReportsPage() {
   };
 
   // The newest 10 until something is typed or filtered, then every fetched class that matches
-  const spanBySubject = useMemo(() => new Map(subjects.map((s) => [Number(s.id), s.span])), [subjects]);
+  const scopedIds = useMemo(() => new Set(scopedSubjects.map((s) => Number(s.id))), [scopedSubjects]);
+  const scopedRecent = useMemo(() => recent.filter((s) => scopedIds.has(Number(s.subjectId))), [recent, scopedIds]);
   const visibleRecent = useMemo(
-    () => applyRecentFilters(recent, recentFilters, recentQuery, spanBySubject),
-    [recent, recentFilters, recentQuery, spanBySubject]
+    () => applyRecentFilters(scopedRecent, recentFilters, recentQuery, spanBySubject),
+    [scopedRecent, recentFilters, recentQuery, spanBySubject]
   );
   const recentEntries = useMemo(() => groupSessionsByDate(visibleRecent), [visibleRecent]);
   const recentFilterCount = activeFilterCount(recentFilters);
@@ -77,12 +104,22 @@ export default function ReportsPage() {
         <SegmentedControl
           options={[
             { key: 'reports' as const, label: 'Reports', icon: Download },
-            { key: 'recent' as const, label: 'Recent', icon: Clock },
+            { key: 'recent' as const, label: 'Recent lectures', icon: Clock },
           ]}
           value={tab}
           onChange={setTab}
           className="mb-4"
         />
+
+        {subjects.length > 0 && (
+          <SemesterSwitcher
+            items={semesterItems}
+            allItem={allItem}
+            scope={scope}
+            onChange={setChosenScope}
+            subtitle="Pick a semester to see its subjects and lectures."
+          />
+        )}
 
         {!onRecent && subjects.length > 0 && (
           <div className="mb-1">
@@ -92,13 +129,13 @@ export default function ReportsPage() {
               placeholder="Search subject or code"
               filterCount={filterCount}
               onOpenFilters={() => setShowFilters(true)}
-              summary={filterSummary(filteredSubjects.length, filters)}
+              summary={`${filterSummary(filteredSubjects.length, filters)} · ${scopeLabel}`}
               onShowAll={clearReportFilters}
             />
           </div>
         )}
 
-        {onRecent && recent.length > 0 && (
+        {onRecent && scopedRecent.length > 0 && (
           <div className="mb-1">
             <SearchFilterBar
               value={recentQuery}
@@ -106,7 +143,7 @@ export default function ReportsPage() {
               placeholder="Subject or date, e.g. 12 oct"
               filterCount={recentFilterCount}
               onOpenFilters={() => setShowFilters(true)}
-              summary={recentSummary(visibleRecent.length, recentFilters, recentQuery, recentSubject?.name)}
+              summary={`${recentSummary(visibleRecent.length, recentFilters, recentQuery, recentSubject?.name)} · ${scopeLabel}`}
               onShowAll={clearRecentFilters}
             />
           </div>
@@ -116,7 +153,13 @@ export default function ReportsPage() {
           recentLoading ? (
             <ListSkeleton count={3} />
           ) : recentEntries.length === 0 ? (
-            <EmptyCard icon={Calendar} text={recent.length > 0 ? 'No classes match your search or filters.' : 'Classes you take attendance for will appear here.'} />
+            <EmptyCard icon={Calendar} text={
+                scopedRecent.length > 0
+                  ? 'No lectures match your search or filters.'
+                  : recent.length > 0
+                    ? 'No lectures in this semester.'
+                    : 'Lectures you take attendance for will appear here.'
+              } />
           ) : (
             recentEntries.map((entry) => {
               if (entry.kind === 'header') {
@@ -132,14 +175,14 @@ export default function ReportsPage() {
                 <button key={session.id} type="button" onClick={() => navigate(`/lecture/${session.id}`)} className="w-full text-left block">
                   <Card className="p-4 mb-3 flex items-center">
                     <span className="w-12 h-14 rounded-2xl bg-light-primaryBg text-primary flex flex-col items-center justify-center mr-3 shrink-0">
-                      <span className="text-[10px] font-bold uppercase tracking-wide">{start.toLocaleString('en-US', { month: 'short' })}</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wide">{start.toLocaleString('en-GB', { month: 'short' })}</span>
                       <span className="text-lg font-extrabold leading-tight">{start.getDate()}</span>
                     </span>
                     <span className="flex-1 min-w-0 mr-3">
                       <span className="block text-light-text font-bold text-base leading-5 line-clamp-2">{session.subjectName}</span>
                       <span className="block text-light-muted text-xs font-medium mt-1">
                         {session.subjectCode} · {session.subjectType === 'theory' ? 'Theory' : 'Practical'} ·{' '}
-                        {start.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
+                        {start.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}
                       </span>
                     </span>
                     <span className="flex flex-col items-end mr-2">
@@ -163,7 +206,9 @@ export default function ReportsPage() {
                 ? 'Create a subject to download its report.'
                 : query.trim()
                   ? 'No subjects match your search.'
-                  : 'No subjects fit the filters you picked.'
+                  : scopedSubjects.length === 0
+                    ? 'No subjects in this semester.'
+                    : 'No subjects fit the filters you picked.'
             }
           />
         ) : (
@@ -217,18 +262,19 @@ export default function ReportsPage() {
         filters={onRecent ? recentFilters : filters}
         onChange={onRecent ? setRecentFilters : setChosenFilters}
         years={yearChoices(subjects)}
-        subjects={onRecent ? subjects : undefined}
+        hideSemester
+        subjects={onRecent ? scopedSubjects : undefined}
         counts={
           onRecent
             ? {
-                all: recent.length,
-                theory: recent.filter((s) => s.subjectType === 'theory').length,
-                practical: recent.filter((s) => s.subjectType === 'practical').length,
+                all: scopedRecent.length,
+                theory: scopedRecent.filter((s) => s.subjectType === 'theory').length,
+                practical: scopedRecent.filter((s) => s.subjectType === 'practical').length,
               }
             : {
-                all: subjects.length,
-                theory: subjects.filter((s) => s.type === 'theory').length,
-                practical: subjects.filter((s) => s.type === 'practical').length,
+                all: scopedSubjects.length,
+                theory: scopedSubjects.filter((s) => s.type === 'theory').length,
+                practical: scopedSubjects.filter((s) => s.type === 'practical').length,
               }
         }
       />

@@ -1,13 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, LogOut, Trash2, ChevronRight, Briefcase, KeyRound, ShieldCheck, Share, PlusSquare, type LucideIcon } from 'lucide-react';
+import { Mail, Lock, LogOut, Trash2, Briefcase, Share, PlusSquare, Settings, LifeBuoy, ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import { requestPasswordChange, confirmPasswordChange, deleteAccount } from '../lib/auth';
-import { maskEmail } from '../utils/maskEmail';
-import { getErrorMessage } from '../lib/api';
+import { deleteAccount } from '../lib/auth';
+import { getErrorMessage, SERVER_URL } from '../lib/api';
 import { Button, Card, Input, SectionLabel } from '../components/ui';
 import { Sheet } from '../components/Sheet';
 import { confirmDialog, toast } from '../components/Dialog';
+import { SettingsRow } from '../components/SettingsRow';
+
+// Shown in the Help section as "Contact support"
+const SUPPORT_EMAIL = 'spgroup177@gmail.com';
+
+// Matches the mobile app version whose faculty screens this follows
+const APP_VERSION = '1.2.3';
 
 // Running from the Home Screen icon rather than a Safari tab
 const isStandalone =
@@ -17,14 +23,6 @@ const isStandalone =
 export default function ProfilePage() {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
-
-  // Password change: a code is emailed to the account address first
-  const [passwordOpen, setPasswordOpen] = useState(false);
-  const [passwordOtp, setPasswordOtp] = useState('');
-  const [sendingCode, setSendingCode] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [savingPassword, setSavingPassword] = useState(false);
 
   // Deleting an account needs the account password
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -36,57 +34,6 @@ export default function ProfilePage() {
     if (!ok) return;
     logout();
     navigate('/login', { replace: true });
-  };
-
-  // Asks first, then emails a code to the registered address. The user never types an email.
-  const handleStartPasswordChange = async () => {
-    const ok = await confirmDialog({
-      title: 'Change password?',
-      message: `We will email a 6-digit code to ${maskEmail(user?.email)} to confirm it is you.`,
-      confirmLabel: 'Send code',
-    });
-    if (ok) await sendPasswordCode(true);
-  };
-
-  const sendPasswordCode = async (openSheet: boolean) => {
-    try {
-      setSendingCode(true);
-      await requestPasswordChange();
-      setPasswordOtp('');
-      if (openSheet) {
-        setNewPassword('');
-        setConfirmPassword('');
-        setPasswordOpen(true);
-      } else {
-        toast(`A new code is on its way to ${maskEmail(user?.email)}.`);
-      }
-    } catch (err) {
-      toast(getErrorMessage(err, 'Could not send the code. Please try again.'), 'error');
-    } finally {
-      setSendingCode(false);
-    }
-  };
-
-  const handleUpdatePassword = async (e: FormEvent) => {
-    e.preventDefault();
-    if (passwordOtp.trim().length !== 6) return toast('Enter the 6-digit code from your email.', 'error');
-    if (!newPassword || !confirmPassword) return toast('Enter and confirm your new password.', 'error');
-    if (newPassword.length < 6) return toast('New password must be at least 6 characters.', 'error');
-    if (newPassword !== confirmPassword) return toast('New passwords do not match.', 'error');
-
-    try {
-      setSavingPassword(true);
-      const res = await confirmPasswordChange({ otp: passwordOtp.trim(), newPassword });
-      toast(res.message || 'Password updated.');
-      setPasswordOpen(false);
-      setPasswordOtp('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch (err) {
-      toast(getErrorMessage(err, 'Failed to update the password.'), 'error');
-    } finally {
-      setSavingPassword(false);
-    }
   };
 
   // Opens the password sheet: deleting needs the account password, not just a tap
@@ -153,8 +100,33 @@ export default function ProfilePage() {
 
         <SectionLabel className="mb-3 ml-1">ACCOUNT</SectionLabel>
         <Card className="overflow-hidden mb-6">
-          <SettingsRow icon={Lock} title="Update Password" subtitle="Change the password you sign in with" onClick={handleStartPasswordChange} divider />
+          <SettingsRow
+            icon={Settings}
+            title="Settings"
+            subtitle="Password, semester months and preferences"
+            onClick={() => navigate('/settings')}
+            divider
+          />
           <SettingsRow icon={LogOut} title="Sign Out" subtitle="You will need to sign in again" onClick={handleLogout} />
+        </Card>
+
+        <SectionLabel className="mb-3 ml-1">HELP</SectionLabel>
+        <Card className="overflow-hidden mb-6">
+          <SettingsRow
+            icon={LifeBuoy}
+            title="Contact support"
+            subtitle="Email us if something is not working"
+            onClick={() => {
+              window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Attendance System help')}`;
+            }}
+            divider
+          />
+          <SettingsRow
+            icon={ShieldCheck}
+            title="Privacy policy"
+            subtitle="How your data is used"
+            onClick={() => window.open(`${SERVER_URL}/privacy`, '_blank', 'noopener')}
+          />
         </Card>
 
         <p className="text-danger font-bold text-xs tracking-widest mb-3 ml-1">DANGER ZONE</p>
@@ -162,42 +134,8 @@ export default function ProfilePage() {
           <SettingsRow icon={Trash2} title="Delete Account" subtitle="Permanently removes your data" tone="danger" onClick={openDelete} />
         </Card>
 
-        <p className="text-center text-light-subtle text-xs font-medium mt-8">Attendance System · Web v1.2.0</p>
+        <p className="text-center text-light-subtle text-xs font-medium mt-8">Attendance System · Web v{APP_VERSION}</p>
       </div>
-
-      <Sheet open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Update Password" subtitle={`Enter the code we emailed to ${maskEmail(user?.email)}, then choose a new password.`}>
-        <form onSubmit={handleUpdatePassword}>
-          <Input
-            label="6-digit code"
-            placeholder="123456"
-            icon={Mail}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={passwordOtp}
-            onChange={(e) => setPasswordOtp(e.target.value.replace(/\D/g, ''))}
-          />
-          <button
-            type="button"
-            onClick={() => sendPasswordCode(false)}
-            disabled={sendingCode}
-            className="block ml-auto -mt-2 mb-4 text-primary font-semibold text-xs"
-          >
-            {sendingCode ? 'Sending...' : 'Resend code'}
-          </button>
-          <Input label="New Password" type="password" autoComplete="new-password" icon={KeyRound} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-          <Input
-            label="Confirm New Password"
-            type="password"
-            autoComplete="new-password"
-            icon={ShieldCheck}
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            error={confirmPassword && newPassword !== confirmPassword ? 'Passwords do not match' : undefined}
-          />
-          <Button title="Save Password" type="submit" loading={savingPassword} className="mt-2 w-full" />
-        </form>
-      </Sheet>
 
       <Sheet
         open={deleteOpen}
@@ -221,36 +159,5 @@ export default function ProfilePage() {
         </form>
       </Sheet>
     </div>
-  );
-}
-
-/** One tappable line in a settings card: icon, title, a short explanation and a chevron. */
-function SettingsRow({
-  icon: Icon,
-  title,
-  subtitle,
-  onClick,
-  tone = 'default',
-  divider = false,
-}: {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-  onClick: () => void;
-  tone?: 'default' | 'danger';
-  divider?: boolean;
-}) {
-  const danger = tone === 'danger';
-  return (
-    <button type="button" onClick={onClick} className={`w-full p-4 flex items-center text-left ${divider ? 'border-b border-light-border' : ''}`}>
-      <span className={`w-11 h-11 rounded-2xl flex items-center justify-center mr-4 shrink-0 ${danger ? 'bg-danger-bg text-danger' : 'bg-light text-light-text'}`}>
-        <Icon size={20} />
-      </span>
-      <span className="flex-1">
-        <span className={`block font-bold text-[15px] ${danger ? 'text-danger' : 'text-light-text'}`}>{title}</span>
-        <span className={`block text-xs font-medium mt-0.5 ${danger ? 'text-danger/70' : 'text-light-muted'}`}>{subtitle}</span>
-      </span>
-      <ChevronRight size={18} className={danger ? 'text-danger' : 'text-light-subtle'} />
-    </button>
   );
 }

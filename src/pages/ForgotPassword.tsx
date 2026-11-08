@@ -7,6 +7,7 @@ import { forgotPassword, resetPassword } from '../lib/auth';
 import { getErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { AuthShell } from './Login';
+import { useCooldown } from '../hooks/useCooldown';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,6 +20,7 @@ export default function ForgotPasswordPage() {
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [cooldown, startCooldown] = useCooldown();
 
   const onSendCode = async (e: FormEvent) => {
     e.preventDefault();
@@ -32,6 +34,21 @@ export default function ForgotPasswordPage() {
       const res = await forgotPassword(email.trim());
       toast(res.message || 'Check your email for the code.');
       setStep('reset');
+      startCooldown();
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to send the code.'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onResend = async () => {
+    if (cooldown > 0) return;
+    try {
+      setLoading(true);
+      await forgotPassword(email.trim());
+      startCooldown();
+      toast('A new code is on its way to your email.');
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to send the code.'));
     } finally {
@@ -117,6 +134,27 @@ export default function ForgotPasswordPage() {
         )}
 
         <Button title={step === 'email' ? 'Send Code' : 'Reset Password'} type="submit" loading={loading} className="mt-4 w-full" />
+
+        {step === 'reset' && (
+          <div className="flex justify-between mt-5 text-sm font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setOtp('');
+                setNewPassword('');
+                setError('');
+                setStep('email');
+              }}
+              disabled={loading}
+              className="text-light-muted"
+            >
+              Use a different email
+            </button>
+            <button type="button" onClick={onResend} disabled={cooldown > 0 || loading} className={cooldown > 0 ? 'text-light-muted' : 'text-primary'}>
+              {cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+            </button>
+          </div>
+        )}
       </form>
     </AuthShell>
   );

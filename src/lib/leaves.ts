@@ -3,6 +3,12 @@ import type { LeaveRequest } from '../types';
 
 // Faculty side of leave requests. Students apply in the mobile app.
 
+/** Every waiting request across all the faculty's subjects, oldest first. */
+export async function getPendingLeaves(): Promise<LeaveRequest[]> {
+  const { data } = await api.get('/leaves/pending');
+  return data.leaves ?? [];
+}
+
 /** A subject's requests, waiting ones first. */
 export async function getSubjectLeaves(subjectId: number): Promise<{ leaves: LeaveRequest[]; pending: number }> {
   const { data } = await api.get(`/leaves/subject/${subjectId}`);

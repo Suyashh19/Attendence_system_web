@@ -1,29 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Radio, BookOpen, FlaskConical, Users, Play, ChevronRight, School, CloudOff, RefreshCw, Loader2, SearchX, X } from 'lucide-react';
-import { getMySubjects, startSession, endSession, getMyActiveSession } from '../lib/attendance';
+import { Plus, Radio, BookOpen, FlaskConical, Users, Play, ChevronRight, ChevronLeft, School, CloudOff, RefreshCw, Loader2, SearchX, X, Search, XCircle, Calendar, CalendarDays } from 'lucide-react';
+import { getMySubjects, startSession, endSession, getMyActiveSession, getSubjectEnrollments } from '../lib/attendance';
+import { getPendingLeaves } from '../lib/leaves';
+import { useSettingsStore } from '../store/settingsStore';
 import { getErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { useSocket } from '../hooks/useSocket';
-import { Avatar, Button, EmptyState, SectionLabel } from '../components/ui';
+import { Avatar, Button, Chip, EmptyState, SectionLabel, SegmentedControl } from '../components/ui';
 import { confirmDialog, toast } from '../components/Dialog';
 import { CreateSubjectSheet } from '../components/SubjectSheets';
-import { ClassFilterSheet } from '../components/ClassFilterSheet';
-import { SearchFilterBar } from '../components/SearchFilterBar';
 import { TabSkeleton } from '../components/Skeleton';
 import { offerToShareSubject } from '../lib/share';
+import { NO_FILTERS, applyClassFilters } from '../utils/classesView';
 import {
-  NO_FILTERS,
-  activeFilterCount,
-  applyClassFilters,
-  buildClassList,
-  defaultFilters,
-  filterSummary,
-  filtersShowing,
-  yearChoices,
-  type ClassFilters,
-} from '../utils/classesView';
+  OTHER_YEAR,
+  currentAcademicYear,
+  currentTerm,
+  groupByAcademicYear,
+  parseSpan,
+  subjectsInTerm,
+  termsPresent,
+  type Term,
+} from '../utils/academicYear';
 import { FacultySessionScreen, AttendanceSummarySheet } from '../components/SessionModals';
 import type { FacultySession, SessionAttendance, Subject } from '../types';
 
@@ -31,6 +31,11 @@ export default function HomePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
+  // The semester months are read by plain functions, so this only makes the page redraw when they change
+  useSettingsStore((s) => s.calendar);
+  const confirmStart = useSettingsStore((s) => s.confirmStart);
+  const homeStart = useSettingsStore((s) => s.homeStart);
+  const sessionSeconds = useSettingsStore((s) => s.sessionSeconds);
 
   const [activeSession, setActiveSession] = useState<(FacultySession & { windowSeconds: number }) | null>(null);
   const [liveCount, setLiveCount] = useState<{ sessionId: number; presentCount: number } | null>(null);
@@ -39,10 +44,11 @@ export default function HomePage() {
   const [ending, setEnding] = useState(false);
   const endingRef = useRef(false);
   const [showCreate, setShowCreate] = useState(false);
-  // null = not touched yet, so the list opens on the running academic year and term
-  const [chosenFilters, setChosenFilters] = useState<ClassFilters | null>(null);
+  // undefined = not touched yet, so the list opens inside the running academic year and term
+  const [openYear, setOpenYear] = useState<string | null | undefined>(undefined);
+  const [pickedTerm, setPickedTerm] = useState<Term | null | undefined>(undefined);
+  const [typeFilter, setTypeFilter] = useState<'theory' | 'practical' | null>(null);
   const [search, setSearch] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
   // Bumped when the page comes back into view, to re-check for a running session
   const [visibleTick, setVisibleTick] = useState(0);
 
@@ -54,15 +60,51 @@ export default function HomePage() {
   const subjectIds = useMemo(() => subjects.map((s) => String(s.id)), [subjects]);
   const liveSubject = activeSession ? subjects.find((s) => s.id === Number(activeSession.subjectId)) : undefined;
 
-  // A chosen year or term that no longer matches anything just shows an empty state with Show all
-  const filters = chosenFilters ?? defaultFilters(subjects);
-  const filterCount = activeFilterCount(filters);
-  const filtered = useMemo(() => applyClassFilters(subjects, filters, search), [subjects, filters, search]);
-  const listEntries = useMemo(() => buildClassList(filtered, liveSubject?.id ?? null), [filtered, liveSubject?.id]);
-  const showAll = () => {
-    setChosenFilters(NO_FILTERS);
-    setSearch('');
-  };
+  // How many leave requests are waiting, across all subjects
+  const { data: pendingLeaves } = useQuery({ queryKey: ['pending-leaves'], queryFn: getPendingLeaves });
+  const pendingLeaveCount = pendingLeaves?.length ?? 0;
+
+  // The class list of the subject being taken, so the session screen can show the whole room
+  const { data: sessionRoster } = useQuery({
+    queryKey: ['enrollments', Number(activeSession?.subjectId)],
+    queryFn: () => getSubjectEnrollments(Number(activeSession!.subjectId)),
+    enabled: !!activeSession,
+  });
+
+  // Year > semester folders. Typing in the search box looks across every year.
+  const yearGroups = useMemo(() => groupByAcademicYear(subjects), [subjects]);
+  const searching = search.trim().length > 0;
+  const defaultYear =
+    yearGroups.length === 1
+      ? yearGroups[0].key
+      : homeStart === 'years'
+        ? null
+        : (yearGroups.find((g) => g.key === currentAcademicYear())?.key ?? null);
+  const shownYear = openYear === undefined ? defaultYear : openYear;
+  const yearGroup = shownYear ? (yearGroups.find((g) => g.key === shownYear) ?? null) : null;
+  const termsHere = yearGroup ? termsPresent(yearGroup) : [];
+  const activeTerm: Term | null = !yearGroup
+    ? null
+    : pickedTerm !== undefined && termsHere.includes(pickedTerm)
+      ? pickedTerm
+      : termsHere.includes(currentTerm())
+        ? currentTerm()
+        : (termsHere[0] ?? null);
+  const showYearCards = subjects.length > 0 && !yearGroup && !searching;
+  const termSubjects = yearGroup ? subjectsInTerm(yearGroup.subjects, activeTerm) : [];
+  const theoryCount = termSubjects.filter((s) => s.type === 'theory').length;
+  const practicalCount = termSubjects.filter((s) => s.type === 'practical').length;
+  const filtered: Subject[] = searching
+    ? applyClassFilters(subjects, NO_FILTERS, search)
+    : yearGroup
+      ? termSubjects.filter((s) => !typeFilter || s.type === typeFilter)
+      : [];
+  // The running session's subject first, then by name
+  const listed = [...filtered].sort((a, b) => {
+    if (a.id === liveSubject?.id) return -1;
+    if (b.id === liveSubject?.id) return 1;
+    return a.name.localeCompare(b.name);
+  });
 
   // ─── Ending a session ───────────────────────────────────────────────────────
   // Also runs when the server closes the session by itself; the end call then just returns the roster
@@ -153,9 +195,13 @@ export default function HomePage() {
 
   // ─── Starting a session ─────────────────────────────────────────────────────
   const handleStartPress = async (subject: Subject) => {
+    if (!confirmStart) {
+      startSessionFor(subject);
+      return;
+    }
     const ok = await confirmDialog({
       title: 'Start Attendance',
-      message: `Start an attendance session for "${subject.name}"?\n\nStudents get a few seconds to type the code you show them, so start only when the class is ready.`,
+      message: `Start an attendance session for "${subject.name}"?\n\nStudents get ${sessionSeconds} seconds to type the code you show them, so start only when the class is ready.`,
       confirmLabel: 'Start',
     });
     if (ok) startSessionFor(subject);
@@ -176,6 +222,7 @@ export default function HomePage() {
         date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
         startTime: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
         endTime: `${pad(later.getHours())}:${pad(later.getMinutes())}`,
+        windowSeconds: sessionSeconds,
       });
       // Countdown length comes from the server's window, not a hard-coded number
       const windowMs = new Date(session.windowExpiry).getTime() - new Date(session.serverTime).getTime();
@@ -198,7 +245,7 @@ export default function HomePage() {
         <EmptyState
           icon={CloudOff}
           tone="danger"
-          title="Could not load your classes"
+          title="Could not load your subjects"
           text="Check your internet connection and try again."
           action={<Button title="Try Again" icon={RefreshCw} onClick={() => refetch()} />}
         />
@@ -207,10 +254,6 @@ export default function HomePage() {
   }
 
   const firstName = user?.name?.split(' ')[0] || 'there';
-  const counts = {
-    theory: subjects.filter((s) => s.type === 'theory').length,
-    practical: subjects.filter((s) => s.type === 'practical').length,
-  };
 
   return (
     <div>
@@ -236,18 +279,34 @@ export default function HomePage() {
           </button>
         </div>
 
-        <div className="flex gap-2 mt-5">
-          {[
-            { label: 'Subjects', value: subjects.length },
-            { label: 'Theory', value: counts.theory },
-            { label: 'Practical', value: counts.practical },
-          ].map(({ label, value }) => (
-            <div key={label} className="flex-1 bg-white/10 border border-white/10 rounded-2xl py-3 flex flex-col items-center">
-              <span className="text-xl font-extrabold">{value}</span>
-              <span className="text-white/60 text-[11px] font-semibold mt-0.5">{label}</span>
-            </div>
-          ))}
-        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/leave-requests')}
+          aria-label={`Leave requests, ${pendingLeaveCount} waiting`}
+          className={`tap w-full rounded-2xl px-4 flex items-center text-left ${
+            pendingLeaveCount > 0 ? 'bg-white text-light-text py-3 mt-5' : 'bg-white/10 border border-white/10 py-2 mt-4'
+          }`}
+        >
+          <span
+            className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 shrink-0 ${
+              pendingLeaveCount > 0 ? 'bg-light-primaryBg text-primary' : 'bg-white/10 text-white'
+            }`}
+          >
+            <Calendar size={20} />
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className={`block text-[15px] font-bold ${pendingLeaveCount > 0 ? 'text-light-text' : 'text-white'}`}>Leave requests</span>
+            <span className={`block text-xs font-medium mt-0.5 ${pendingLeaveCount > 0 ? 'text-light-muted' : 'text-white/60'}`}>
+              {pendingLeaveCount > 0 ? `${pendingLeaveCount} waiting for your answer` : 'Nothing waiting'}
+            </span>
+          </span>
+          {pendingLeaveCount > 0 && (
+            <span className="bg-primary text-white min-w-[28px] h-7 px-2 rounded-full flex items-center justify-center mr-2 text-xs font-extrabold">
+              {pendingLeaveCount}
+            </span>
+          )}
+          <ChevronRight size={18} className={pendingLeaveCount > 0 ? 'text-primary' : 'text-white/60'} />
+        </button>
 
         {/* What is happening right now */}
         <div
@@ -270,15 +329,92 @@ export default function HomePage() {
 
       {subjects.length > 0 && (
         <div className="px-4 mt-4">
-          <SearchFilterBar
-            value={search}
-            onChange={setSearch}
-            placeholder="Search name or code"
-            filterCount={filterCount}
-            onOpenFilters={() => setShowFilters(true)}
-            summary={filterSummary(filtered.length, filters)}
-            onShowAll={showAll}
-          />
+          <div className="flex items-center bg-light-card border border-light-border rounded-2xl px-4 h-[52px] focus-within:border-primary">
+            <Search size={18} className="text-light-subtle mr-2.5 shrink-0" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search all subjects by name or code"
+              autoCorrect="off"
+              autoCapitalize="none"
+              className="flex-1 min-w-0 bg-transparent outline-none text-light-text font-medium placeholder:text-light-subtle"
+            />
+            {search && (
+              <button type="button" onClick={() => setSearch('')} aria-label="Clear search" className="text-light-subtle">
+                <XCircle size={18} />
+              </button>
+            )}
+          </div>
+
+          {searching && (
+            <p className="text-light-muted text-xs font-semibold mt-3">
+              {filtered.length} {filtered.length === 1 ? 'subject' : 'subjects'} found in all years
+            </p>
+          )}
+
+          {showYearCards && (
+            <div>
+              <SectionLabel className="px-1 mt-5 mb-3">ACADEMIC YEARS</SectionLabel>
+              {yearGroups.map((group) => (
+                <AcademicYearCard
+                  key={group.key}
+                  label={group.key === OTHER_YEAR ? 'Other subjects' : group.label}
+                  subjectCount={group.subjects.length}
+                  odd={group.counts.Odd}
+                  even={group.counts.Even}
+                  isCurrent={group.key === currentAcademicYear()}
+                  live={!!liveSubject && group.subjects.some((s) => s.id === liveSubject.id)}
+                  onOpen={() => {
+                    setOpenYear(group.key);
+                    setPickedTerm(undefined);
+                    setTypeFilter(null);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {yearGroup && !searching && (
+            <div className="mt-4">
+              {yearGroups.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setOpenYear(null)}
+                  aria-label="Back to all academic years"
+                  className="flex items-center -ml-1 pr-3 h-9 mb-1 text-primary font-bold text-sm"
+                >
+                  <ChevronLeft size={18} />
+                  All years
+                </button>
+              )}
+              <h2 className="text-light-text text-xl font-extrabold mb-3">{yearGroup.key === OTHER_YEAR ? 'Other subjects' : yearGroup.label}</h2>
+              {termsHere.length > 1 && (
+                <SegmentedControl
+                  options={termsHere.map((t) => ({ key: t ?? 'none', label: t ? `${t} semester` : 'No semester' }))}
+                  value={activeTerm ?? 'none'}
+                  onChange={(key) => {
+                    setPickedTerm(key === 'none' ? null : (key as Term));
+                    setTypeFilter(null);
+                  }}
+                />
+              )}
+              {theoryCount > 0 && practicalCount > 0 && (
+                <div className="flex gap-2 mt-3">
+                  <Chip
+                    label={`Theory · ${theoryCount}`}
+                    selected={typeFilter === 'theory'}
+                    onClick={() => setTypeFilter(typeFilter === 'theory' ? null : 'theory')}
+                  />
+                  <Chip
+                    label={`Practical · ${practicalCount}`}
+                    selected={typeFilter === 'practical'}
+                    onClick={() => setTypeFilter(typeFilter === 'practical' ? null : 'practical')}
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -291,51 +427,57 @@ export default function HomePage() {
             action={<Button title="Create Subject" icon={Plus} onClick={() => setShowCreate(true)} />}
           />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : showYearCards ? null : listed.length === 0 ? (
         <div className="px-4">
           <EmptyState
-            icon={SearchX}
-            title="No subjects match"
-            text={search.trim() ? `Nothing found for "${search.trim()}" with these filters.` : 'No subjects fit the filters you picked.'}
-            action={<Button title="Clear filters" variant="outline" icon={X} onClick={showAll} />}
+            icon={searching ? SearchX : BookOpen}
+            title={searching ? 'No subjects match' : undefined}
+            text={
+              searching
+                ? `Nothing found for "${search.trim()}".`
+                : typeFilter
+                  ? 'No subjects of this type in this semester.'
+                  : `No ${activeTerm ? activeTerm + ' semester ' : ''}subjects in this year yet.`
+            }
+            action={
+              searching || typeFilter ? (
+                <Button
+                  title={searching ? 'Clear search' : 'Show all types'}
+                  variant="outline"
+                  icon={X}
+                  onClick={() => {
+                    setSearch('');
+                    setTypeFilter(null);
+                  }}
+                />
+              ) : undefined
+            }
           />
         </div>
       ) : (
-        <div className="px-4">
-          {listEntries.map((entry) =>
-            entry.kind === 'header' ? (
-              <SectionLabel key={`header-${entry.key}`} className="px-1 mt-4 mb-3">
-                {entry.label.toUpperCase()} · {entry.count}
-              </SectionLabel>
-            ) : (
-              <SubjectCard
-                key={entry.subject.id}
-                subject={entry.subject}
-                live={liveSubject?.id === entry.subject.id}
-                onOpen={() => navigate(`/subject/${entry.subject.id}`)}
-                onStart={() => handleStartPress(entry.subject)}
-              />
-            )
-          )}
+        <div className="px-4 mt-4">
+          {listed.map((subject) => (
+            <SubjectCard
+              key={subject.id}
+              subject={subject}
+              live={liveSubject?.id === subject.id}
+              onOpen={() => navigate(`/subject/${subject.id}`)}
+              onStart={() => handleStartPress(subject)}
+            />
+          ))}
         </div>
       )}
-
-      <ClassFilterSheet
-        open={showFilters}
-        onClose={() => setShowFilters(false)}
-        filters={filters}
-        onChange={setChosenFilters}
-        years={yearChoices(subjects)}
-        counts={{ all: subjects.length, theory: counts.theory, practical: counts.practical }}
-      />
 
       <CreateSubjectSheet
         open={showCreate}
         onClose={() => setShowCreate(false)}
         onSuccess={(_type, created) => {
           setShowCreate(false);
-          // Show the new subject: filter to its year and term, and drop a search that would hide it
-          setChosenFilters(filtersShowing(created.span));
+          // Show the new subject: open its year and term, and drop a search that would hide it
+          const parsed = parseSpan(created.span);
+          setOpenYear(parsed?.year ?? OTHER_YEAR);
+          setPickedTerm(parsed?.term ?? null);
+          setTypeFilter(null);
           setSearch('');
           queryClient.invalidateQueries({ queryKey: ['subjects'] });
           void offerToShareSubject(created);
@@ -348,6 +490,7 @@ export default function HomePage() {
           subjectName={activeSession.subjectName || liveSubject?.name || ''}
           correctCode={activeSession.correctCode}
           presentCount={liveCount && liveCount.sessionId === Number(activeSession.id) ? liveCount.presentCount : 0}
+          totalEnrolled={sessionRoster?.filter((st) => st.status === 'APPROVED').length ?? 0}
           duration={activeSession.windowSeconds}
           ending={ending}
           onEndSession={() => handleEndSession()}
@@ -425,5 +568,52 @@ function SubjectCard({ subject, live, onOpen, onStart }: { subject: Subject; liv
         )}
       </div>
     </div>
+  );
+}
+
+/** One academic year on the Subjects tab. Tapping it opens the year's semesters. */
+function AcademicYearCard({
+  label,
+  subjectCount,
+  odd,
+  even,
+  isCurrent,
+  live,
+  onOpen,
+}: {
+  label: string;
+  subjectCount: number;
+  odd: number;
+  even: number;
+  isCurrent: boolean;
+  live: boolean;
+  onOpen: () => void;
+}) {
+  const terms = [odd > 0 ? `Odd ${odd}` : '', even > 0 ? `Even ${even}` : ''].filter(Boolean).join(' · ');
+  return (
+    <button type="button" onClick={onOpen} className="tap w-full text-left block mb-3" aria-label={`Academic year ${label}`}>
+      <div className={`bg-light-card rounded-3xl p-4 border shadow-card flex items-center ${isCurrent ? 'border-primary/40' : 'border-light-border'}`}>
+        <span className="w-[46px] h-[46px] rounded-2xl bg-light-primaryBg text-primary flex items-center justify-center mr-3 shrink-0">
+          <CalendarDays size={22} />
+        </span>
+        <span className="flex-1 min-w-0 mr-2">
+          <span className="flex items-center flex-wrap gap-1.5">
+            <span className="text-light-text font-bold text-base">{label}</span>
+            {isCurrent && <span className="bg-light-primaryBg text-primary px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide">CURRENT</span>}
+            {live && (
+              <span className="bg-success-bg text-success px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide flex items-center">
+                <span className="w-1.5 h-1.5 rounded-full bg-success mr-1" />
+                LIVE
+              </span>
+            )}
+          </span>
+          <span className="block text-light-muted text-xs font-medium mt-1 truncate">
+            {subjectCount} {subjectCount === 1 ? 'subject' : 'subjects'}
+            {terms ? ` · ${terms}` : ''}
+          </span>
+        </span>
+        <ChevronRight size={18} className="text-light-subtle shrink-0" />
+      </div>
+    </button>
   );
 }

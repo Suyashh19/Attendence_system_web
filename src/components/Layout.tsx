@@ -6,7 +6,7 @@ import { useServerStatus } from '../lib/api';
 import { useSocket } from '../hooks/useSocket';
 
 const TABS = [
-  { to: '/', label: 'Classes', icon: Library },
+  { to: '/', label: 'Subjects', icon: Library },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/profile', label: 'Profile', icon: User },
 ];
@@ -19,6 +19,7 @@ export function TabLayout() {
   useSocket({
     onLeaveUpdated: () => {
       queryClient.invalidateQueries({ queryKey: ['subject-leaves'] });
+      queryClient.invalidateQueries({ queryKey: ['pending-leaves'] });
       queryClient.invalidateQueries({ queryKey: ['subject-analytics'] });
       queryClient.invalidateQueries({ queryKey: ['session-details'] });
     },
