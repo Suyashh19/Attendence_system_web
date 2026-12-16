@@ -111,13 +111,13 @@ export default function LecturePage() {
           <ProgressRing percent={rate} size={96} strokeWidth={10} color={good ? '#0B815A' : '#D92D20'}>
             <span className={`text-2xl font-extrabold ${good ? 'text-success' : 'text-danger'}`}>{rate}%</span>
           </ProgressRing>
-          <div className="flex-1 ml-5">
-            <p className="text-light-muted font-bold text-xs uppercase tracking-widest mb-1">Attendance Rate</p>
-            <p className="text-success text-[28px] font-extrabold leading-tight">
-              {presentCount}
-              <span className="text-light-muted text-base font-semibold"> / {students.length}</span>
-            </p>
-            <p className="text-light-muted text-[11px] font-bold tracking-wide">STUDENTS PRESENT</p>
+          <div className="flex-1 ml-5 min-w-0 flex flex-col justify-center items-start">
+            <p className="text-light-muted font-bold text-[11px] uppercase tracking-[1.1px] leading-4">Attendance Rate</p>
+            <div className="flex items-baseline my-1">
+              <span className="text-success text-[28px] font-extrabold leading-8">{presentCount}</span>
+              <span className="text-light-muted text-base font-semibold leading-[22px] ml-1">/ {students.length}</span>
+            </div>
+            <p className="text-light-muted font-bold text-[11px] tracking-[0.8px] leading-4">STUDENTS PRESENT</p>
           </div>
         </Card>
 
@@ -132,9 +132,6 @@ export default function LecturePage() {
               <div className="flex-1 min-w-0 mx-3">
                 <p className="text-light-text font-bold text-[15px] truncate">{item.name}</p>
                 <div className="flex items-center mt-1">
-                  {item.rollNo && (
-                    <span className="bg-light px-2 py-0.5 rounded-md mr-2 text-light-muted text-[10px] font-bold">Roll: {item.rollNo}</span>
-                  )}
                   {item.prn && <span className="text-light-muted text-[11px] font-medium">PRN: {item.prn}</span>}
                 </div>
                 {item.status === 'INVALID' && item.reason ? (

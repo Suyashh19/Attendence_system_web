@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, ChevronRight, BookOpen, FlaskConical, Download, Library, Clock } from 'lucide-react';
+import { Calendar, ChevronRight, BookOpen, Download, Library, Clock } from 'lucide-react';
 import { getMySubjects, getRecentSessions, exportAttendanceData } from '../lib/attendance';
 import { getErrorMessage } from '../lib/api';
 import { ScreenHeader } from '../components/Layout';
@@ -89,7 +89,7 @@ export default function ReportsPage() {
             <SearchFilterBar
               value={query}
               onChange={setQuery}
-              placeholder="Search subject or code"
+              placeholder="Search subjects or code"
               filterCount={filterCount}
               onOpenFilters={() => setShowFilters(true)}
               summary={filterSummary(filteredSubjects.length, filters)}
@@ -103,7 +103,7 @@ export default function ReportsPage() {
             <SearchFilterBar
               value={recentQuery}
               onChange={setRecentQuery}
-              placeholder="Subject or date, e.g. 12 oct"
+              placeholder="Search subject or date"
               filterCount={recentFilterCount}
               onOpenFilters={() => setShowFilters(true)}
               summary={recentSummary(visibleRecent.length, recentFilters, recentQuery, recentSubject?.name)}
@@ -180,11 +180,10 @@ export default function ReportsPage() {
             return (
               <Card key={subject.id} className="p-4 mb-3 flex items-center">
                 <span
-                  className={`w-12 h-12 rounded-2xl flex items-center justify-center mr-3 shrink-0 ${
-                    practical ? 'bg-gold-bg text-gold' : 'bg-light-primaryBg text-primary'
-                  }`}
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center mr-3 shrink-0"
+                  style={{ backgroundColor: '#F0EBFA', color: '#5632B5' }}
                 >
-                  {practical ? <FlaskConical size={20} /> : <BookOpen size={20} />}
+                  <BookOpen size={20} strokeWidth={2} />
                 </span>
                 <div className="flex-1 min-w-0 mr-3">
                   <p className="text-light-text font-bold text-base leading-5 line-clamp-2">{subject.name}</p>

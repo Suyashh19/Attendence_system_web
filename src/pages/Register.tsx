@@ -87,7 +87,7 @@ export default function RegisterPage() {
     >
       {step === 'details' ? (
         <form onSubmit={onSendCode} noValidate>
-          <Input label="Full Name" autoComplete="name" placeholder="e.g. Priya Sharma" icon={User} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input label="Full Name" autoComplete="name" placeholder="Enter your full name" icon={User} value={name} onChange={(e) => setName(e.target.value)} />
           <Input
             label="Email Address"
             type="email"
@@ -98,7 +98,7 @@ export default function RegisterPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <Input label="Password" type="password" autoComplete="new-password" placeholder="Min 6 characters" icon={Lock} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input label="Password" type="password" autoComplete="new-password" placeholder="Min 6 characters (letters & numbers)" icon={Lock} value={password} onChange={(e) => setPassword(e.target.value)} />
           <Input
             label="Confirm Password"
             type="password"

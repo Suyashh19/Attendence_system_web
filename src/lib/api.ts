@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { storage } from './storage';
 
 export const SERVER_URL = (
-  import.meta.env.VITE_SERVER_URL || 'https://attendance-system-backend-uqgy.onrender.com'
+  import.meta.env.VITE_SERVER_URL || 'https://attendance-system-api-d3h9gyhua0febufc.centralindia-01.azurewebsites.net'
 ).replace(/\/+$/, '');
 
 export const TOKEN_KEY = 'auth_token';
@@ -15,8 +15,7 @@ const api = axios.create({
 });
 
 // ─── Slow-request tracking ────────────────────────────────────────────────────
-// The free Render server sleeps when idle and takes up to a minute to wake.
-// A request still pending after this long shows the "waking up" banner.
+// If the backend or DB cold-starts and a request stays pending past this threshold, show the status banner.
 const SLOW_REQUEST_MS = 3000;
 
 export const useServerStatus = create<{ slowRequests: number }>(() => ({ slowRequests: 0 }));

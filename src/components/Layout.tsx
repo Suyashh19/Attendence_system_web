@@ -26,33 +26,42 @@ export function TabLayout() {
 
   return (
     <div className="min-h-dvh flex flex-col max-w-md mx-auto bg-light">
-      <main className="flex-1 pb-28">
+      <main className="flex-1 pb-32">
         <Outlet />
       </main>
-      <nav
-        className="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto flex bg-light-card rounded-t-[28px] px-3 pt-3 shadow-raised"
-        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)' }}
+      <div
+        className="fixed bottom-0 inset-x-0 z-30 max-w-md mx-auto px-4 pointer-events-none"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 10px)', paddingTop: 6 }}
       >
-        {TABS.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/'}
-            className={({ isActive }) =>
-              `flex-1 flex flex-col items-center ${isActive ? 'text-primary' : 'text-light-subtle'}`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span className={`w-16 h-9 rounded-full flex items-center justify-center ${isActive ? 'bg-light-primaryBg' : ''}`}>
-                  <Icon size={22} />
+        <nav
+          className="pointer-events-auto flex items-center justify-around px-2 py-2"
+          style={{
+            backgroundColor: '#F7F5FC',
+            borderRadius: 36,
+            border: '1px solid rgba(89, 56, 183, 0.08)',
+            boxShadow: '0 4px 12px rgba(23, 19, 43, 0.06)',
+          }}
+        >
+          {TABS.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} className="flex-1 flex items-center justify-center">
+              {({ isActive }) => (
+                <span
+                  className="w-[76px] h-[46px] rounded-[23px] flex flex-col items-center justify-center transition-colors"
+                  style={{
+                    backgroundColor: isActive ? '#EAE5F8' : 'transparent',
+                    color: isActive ? '#5938B7' : '#858194',
+                  }}
+                >
+                  <Icon size={20} strokeWidth={2} />
+                  <span className={`text-[10.5px] mt-0.5 leading-tight ${isActive ? 'font-bold' : 'font-semibold'}`}>
+                    {label}
+                  </span>
                 </span>
-                <span className={`text-[11px] mt-1 ${isActive ? 'font-bold' : 'font-semibold'}`}>{label}</span>
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
     </div>
   );
 }

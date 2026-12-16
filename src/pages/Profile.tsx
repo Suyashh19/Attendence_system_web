@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, LogOut, Trash2, ChevronRight, Briefcase, KeyRound, ShieldCheck, Share, PlusSquare, type LucideIcon } from 'lucide-react';
+import { Mail, Lock, LogOut, Trash2, ChevronRight, Briefcase, KeyRound, ShieldCheck, Share, PlusSquare, Sliders, User as UserIcon, type LucideIcon } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { requestPasswordChange, confirmPasswordChange, deleteAccount } from '../lib/auth';
 import { maskEmail } from '../utils/maskEmail';
 import { getErrorMessage } from '../lib/api';
@@ -17,6 +18,7 @@ const isStandalone =
 export default function ProfilePage() {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
+  const sessionSeconds = useSettingsStore((s) => s.sessionSeconds);
 
   // Password change: a code is emailed to the account address first
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -26,8 +28,9 @@ export default function ProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
 
-  // Deleting an account needs the account password
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  // Managing account & deleting (two-step sheet so Delete Account is tucked away safely)
+  const [manageOpen, setManageOpen] = useState(false);
+  const [manageStep, setManageStep] = useState<'overview' | 'confirm'>('overview');
   const [deletePassword, setDeletePassword] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -89,10 +92,18 @@ export default function ProfilePage() {
     }
   };
 
-  // Opens the password sheet: deleting needs the account password, not just a tap
-  const openDelete = () => {
+  // Opens the two-step Manage Account sheet (overview first, then password-confirmed deletion)
+  const openManageAccount = () => {
+    setManageStep('overview');
     setDeletePassword('');
-    setDeleteOpen(true);
+    setManageOpen(true);
+  };
+
+  const closeManageAccount = () => {
+    if (deleting) return;
+    setManageOpen(false);
+    setDeletePassword('');
+    setManageStep('overview');
   };
 
   const handleDeleteAccount = async (e: FormEvent) => {
@@ -101,7 +112,7 @@ export default function ProfilePage() {
     try {
       setDeleting(true);
       await deleteAccount(deletePassword);
-      setDeleteOpen(false);
+      setManageOpen(false);
       logout();
       navigate('/login', { replace: true });
       toast('Your account has been deleted.');
@@ -151,18 +162,24 @@ export default function ProfilePage() {
           </Card>
         )}
 
+        <SectionLabel className="mb-3 ml-1">PREFERENCES</SectionLabel>
+        <Card className="overflow-hidden mb-6">
+          <SettingsRow
+            icon={Sliders}
+            title="Session & Timer Settings"
+            subtitle={`Code window: ${sessionSeconds}s · Tap to customize`}
+            onClick={() => navigate('/settings')}
+          />
+        </Card>
+
         <SectionLabel className="mb-3 ml-1">ACCOUNT</SectionLabel>
         <Card className="overflow-hidden mb-6">
           <SettingsRow icon={Lock} title="Update Password" subtitle="Change the password you sign in with" onClick={handleStartPasswordChange} divider />
+          <SettingsRow icon={UserIcon} title="Manage Account" subtitle="Account ownership and data removal" onClick={openManageAccount} divider />
           <SettingsRow icon={LogOut} title="Sign Out" subtitle="You will need to sign in again" onClick={handleLogout} />
         </Card>
 
-        <p className="text-danger font-bold text-xs tracking-widest mb-3 ml-1">DANGER ZONE</p>
-        <Card className="overflow-hidden border-danger/20">
-          <SettingsRow icon={Trash2} title="Delete Account" subtitle="Permanently removes your data" tone="danger" onClick={openDelete} />
-        </Card>
-
-        <p className="text-center text-light-subtle text-xs font-medium mt-8">Attendance System · Web v1.2.0</p>
+        <p className="text-center text-light-subtle text-xs font-medium mt-8">Attendance System · Web v1.2.7</p>
       </div>
 
       <Sheet open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Update Password" subtitle={`Enter the code we emailed to ${maskEmail(user?.email)}, then choose a new password.`}>
@@ -200,25 +217,51 @@ export default function ProfilePage() {
       </Sheet>
 
       <Sheet
-        open={deleteOpen}
-        onClose={() => !deleting && setDeleteOpen(false)}
-        title="Delete Account"
-        subtitle="This permanently deletes your account, your subjects and their attendance records. It cannot be undone."
+        open={manageOpen}
+        onClose={closeManageAccount}
+        title={manageStep === 'overview' ? 'Manage Account' : 'Delete Account'}
+        subtitle={
+          manageStep === 'overview'
+            ? 'Review your account details or permanently delete your data.'
+            : 'This permanently deletes your account, your subjects and their attendance records. It cannot be undone.'
+        }
       >
-        <form onSubmit={handleDeleteAccount}>
-          <Input
-            label="Enter your password to confirm"
-            type="password"
-            autoComplete="current-password"
-            icon={Lock}
-            value={deletePassword}
-            onChange={(e) => setDeletePassword(e.target.value)}
-          />
-          <div className="flex gap-3 mt-2">
-            <Button title="Cancel" variant="outline" onClick={() => setDeleteOpen(false)} disabled={deleting} className="flex-1" />
-            <Button title="Delete" type="submit" variant="danger" loading={deleting} disabled={!deletePassword} className="flex-1" />
+        {manageStep === 'overview' ? (
+          <div>
+            <div className="bg-light rounded-2xl border border-light-border px-4 py-3 mb-4">
+              <p className="text-light-muted text-[11px] font-bold tracking-widest mb-1">SIGNED IN AS</p>
+              <p className="text-light-text font-bold text-[15px] truncate">{user?.name || 'Faculty'}</p>
+              <p className="text-light-muted text-xs font-medium mt-0.5 truncate">{user?.email}</p>
+            </div>
+            <div className="rounded-2xl border border-danger/20 overflow-hidden">
+              <SettingsRow
+                icon={Trash2}
+                title="Delete Account"
+                subtitle="Permanently remove your profile and records"
+                tone="danger"
+                onClick={() => {
+                  setDeletePassword('');
+                  setManageStep('confirm');
+                }}
+              />
+            </div>
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handleDeleteAccount}>
+            <Input
+              label="Enter your password to confirm"
+              type="password"
+              autoComplete="current-password"
+              icon={Lock}
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+            />
+            <div className="flex gap-3 mt-2">
+              <Button title="Back" variant="outline" onClick={() => setManageStep('overview')} disabled={deleting} className="flex-1" />
+              <Button title="Delete" type="submit" variant="danger" loading={deleting} disabled={!deletePassword} className="flex-1" />
+            </div>
+          </form>
+        )}
       </Sheet>
     </div>
   );

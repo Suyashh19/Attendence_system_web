@@ -12,7 +12,6 @@ import {
   ChevronRight,
   Mail,
   IdCard,
-  List,
   UserMinus,
   X,
   Check,
@@ -23,6 +22,7 @@ import {
   Share2,
   Copy,
   CheckCheck,
+  UserPlus,
 } from 'lucide-react';
 import {
   getMySubjects,
@@ -47,6 +47,7 @@ import { ListSkeleton } from '../components/Skeleton';
 import { confirmDialog, toast } from '../components/Dialog';
 import { CreateSubjectSheet } from '../components/SubjectSheets';
 import { LeaveRejectSheet } from '../components/LeaveRejectSheet';
+import { AddStudentSheet } from '../components/AddStudentSheet';
 
 type Tab = 'students' | 'requests' | 'leaves' | 'lectures';
 
@@ -80,6 +81,7 @@ function SubjectView({ subject }: { subject: Subject }) {
   const [deleting, setDeleting] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showDuplicate, setShowDuplicate] = useState(false);
+  const [showAddStudent, setShowAddStudent] = useState(false);
   const [rejecting, setRejecting] = useState<LeaveRequest | null>(null);
 
   const enrollments = useQuery({ queryKey: ['enrollments', subjectId], queryFn: () => getSubjectEnrollments(subjectId) });
@@ -260,7 +262,7 @@ function SubjectView({ subject }: { subject: Subject }) {
           if (p === null || p >= MIN_ATTENDANCE_PERCENT) return false;
         }
         if (!q) return true;
-        return [s.name, s.prn, s.rollNo, s.email].some((v) => v && String(v).toLowerCase().includes(q));
+        return [s.name, s.prn, s.email].some((v) => v && String(v).toLowerCase().includes(q));
       })
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     // percentOf reads summaryByStudent
@@ -331,31 +333,43 @@ function SubjectView({ subject }: { subject: Subject }) {
           <Button title={`Approve all (${pendingLeaves.length})`} icon={CheckCheck} onClick={confirmApproveAllLeaves} loading={isApprovingAllLeaves} className="w-full mb-4" />
         )}
 
-        {tab === 'students' && approved.length > 0 && (
+        {tab === 'students' && (
           <div className="mb-4">
-            <div className="flex items-center bg-light-card border border-light-border rounded-2xl px-4 h-[46px] mb-3 focus-within:border-primary">
-              <Search size={18} className="text-light-subtle mr-2.5 shrink-0" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name, PRN or roll no."
-                autoCorrect="off"
-                className="flex-1 min-w-0 bg-transparent outline-none text-light-text font-medium placeholder:text-light-subtle"
-              />
-              {search && (
-                <button type="button" onClick={() => setSearch('')} aria-label="Clear search" className="text-light-subtle">
-                  <XCircle size={18} />
-                </button>
-              )}
-            </div>
-            <Chip
-              label={`Below ${MIN_ATTENDANCE_PERCENT}% · ${lowCount}`}
-              icon={AlertCircle}
-              tone="danger"
-              selected={onlyLow}
-              onClick={() => setOnlyLow(!onlyLow)}
+            <Button
+              title="Add Student Manually"
+              icon={UserPlus}
+              variant="outline"
+              size="sm"
+              onClick={() => setShowAddStudent(true)}
+              className="w-full mb-3"
             />
+            {approved.length > 0 && (
+              <>
+                <div className="flex items-center bg-light-card border border-light-border rounded-2xl px-4 h-[46px] mb-3 focus-within:border-primary">
+                  <Search size={18} className="text-light-subtle mr-2.5 shrink-0" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search by name, PRN or email"
+                    autoCorrect="off"
+                    className="flex-1 min-w-0 bg-transparent outline-none text-light-text font-medium placeholder:text-light-subtle"
+                  />
+                  {search && (
+                    <button type="button" onClick={() => setSearch('')} aria-label="Clear search" className="text-light-subtle">
+                      <XCircle size={18} />
+                    </button>
+                  )}
+                </div>
+                <Chip
+                  label={`Below ${MIN_ATTENDANCE_PERCENT}% · ${lowCount}`}
+                  icon={AlertCircle}
+                  tone="danger"
+                  selected={onlyLow}
+                  onClick={() => setOnlyLow(!onlyLow)}
+                />
+              </>
+            )}
           </div>
         )}
 
@@ -424,6 +438,16 @@ function SubjectView({ subject }: { subject: Subject }) {
         onConfirm={(note) => {
           if (rejecting) review({ id: rejecting.id, status: 'REJECTED', note });
           setRejecting(null);
+        }}
+      />
+
+      <AddStudentSheet
+        open={showAddStudent}
+        subjectId={subjectId}
+        onClose={() => setShowAddStudent(false)}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['enrollments', subjectId] });
+          queryClient.invalidateQueries({ queryKey: ['subjects'] });
         }}
       />
 
@@ -508,7 +532,6 @@ function StudentRow({
           <span className="block text-light-text font-bold text-[15px] truncate">{student.name || 'Unnamed student'}</span>
           <span className="block text-light-muted text-xs font-medium mt-0.5 truncate">
             {student.prn ? `PRN ${student.prn}` : 'No PRN yet'}
-            {student.rollNo ? ` · Roll ${student.rollNo}` : ''}
           </span>
         </span>
         {percent === null ? (
@@ -527,7 +550,6 @@ function StudentRow({
         <div className="px-4 pb-4 pt-3 border-t border-light-border bg-light/60">
           <Detail icon={Mail} label="Email" value={student.email} />
           <Detail icon={IdCard} label="PRN" value={student.prn || 'Not added yet'} />
-          {student.rollNo && <Detail icon={List} label="Roll no." value={student.rollNo} />}
           <div className="flex gap-2 mt-3 mb-4">
             <Count label="Present" value={summary?.PRESENT ?? 0} tone="bg-success-bg text-success" />
             <Count label="Absent" value={summary?.ABSENT ?? 0} tone="bg-danger-bg text-danger" />
@@ -613,7 +635,6 @@ function LeaveRow({
           <p className="text-light-text font-bold text-[15px] truncate">{leave.student?.name || 'Unnamed student'}</p>
           <p className="text-light-muted text-xs font-medium mt-0.5 truncate">
             {leave.student?.prn ? `PRN ${leave.student.prn}` : 'No PRN yet'}
-            {leave.student?.rollNo ? ` · Roll ${leave.student.rollNo}` : ''}
           </p>
         </div>
         {!waiting && <StatusPill status={leave.status} label={leave.status === 'APPROVED' ? 'APPROVED' : 'NOT APPROVED'} />}

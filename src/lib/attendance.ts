@@ -59,12 +59,26 @@ export async function approveAllEnrollments(subjectId: number): Promise<number> 
   return data.approved ?? 0;
 }
 
+export interface AddManualStudentPayload {
+  name: string;
+  prn: string;
+  email: string;
+  platform?: 'ios' | 'android';
+}
+
+// Faculty manually enrolls an iPhone or offline student in a subject
+export async function addManualStudent(subjectId: number, payload: AddManualStudentPayload) {
+  const { data } = await api.post(`/enrollments/subject/${subjectId}/manual-student`, payload);
+  return data;
+}
+
 // ─── Sessions ─────────────────────────────────────────────────────────────────
 export async function startSession(params: {
   subjectId: number;
   date: string;
   startTime: string;
   endTime: string;
+  windowSeconds?: number;
 }): Promise<FacultySession> {
   const { data } = await api.post('/sessions/start', params);
   return data.session;

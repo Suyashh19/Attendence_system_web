@@ -62,7 +62,7 @@ export interface SessionAttendance {
   studentId: number;
   status: AttendanceStatus;
   editedByFaculty?: boolean;
-  student: { id: number; name: string | null; prn: string | null; rollNo: string | null };
+  student: { id: number; name: string | null; prn: string | null; devicePlatform?: 'ios' | 'android' | string };
 }
 
 export interface RecentSession {
@@ -81,10 +81,10 @@ export interface SessionStudentAttendance {
   id: number;
   name: string;
   prn: string | null;
-  rollNo: string | null;
   status: AttendanceStatus;
   reason: string | null;
   editedByFaculty: boolean;
+  devicePlatform?: 'ios' | 'android' | string;
 }
 
 export interface SessionDetailsResponse {
@@ -103,8 +103,8 @@ export interface EnrolledStudent {
   name: string | null;
   email: string;
   prn: string | null;
-  rollNo: string | null;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  devicePlatform?: 'ios' | 'android' | string;
 }
 
 export interface StudentAttendanceSummary {
@@ -146,5 +146,5 @@ export interface LeaveRequest {
   reviewedAt: string | null;
   createdAt: string;
   /** Who asked */
-  student?: { id: number; name: string | null; rollNo: string | null; prn: string | null };
+  student?: { id: number; name: string | null; prn: string | null };
 }

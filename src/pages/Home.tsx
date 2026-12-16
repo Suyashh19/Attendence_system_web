@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Radio, BookOpen, FlaskConical, Users, Play, ChevronRight, School, CloudOff, RefreshCw, Loader2, SearchX, X } from 'lucide-react';
+import { Plus, Radio, BookOpen, Users, Play, ChevronRight, School, CloudOff, RefreshCw, Loader2, SearchX, X } from 'lucide-react';
 import { getMySubjects, startSession, endSession, getMyActiveSession } from '../lib/attendance';
 import { getErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { useSocket } from '../hooks/useSocket';
 import { Avatar, Button, EmptyState, SectionLabel } from '../components/ui';
 import { confirmDialog, toast } from '../components/Dialog';
@@ -31,8 +32,12 @@ export default function HomePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
+  const sessionSeconds = useSettingsStore((s) => s.sessionSeconds);
+  const confirmStart = useSettingsStore((s) => s.confirmStart);
 
-  const [activeSession, setActiveSession] = useState<(FacultySession & { windowSeconds: number }) | null>(null);
+  const [activeSession, setActiveSession] = useState<
+    (FacultySession & { windowSeconds: number; configuredWindowSeconds?: number }) | null
+  >(null);
   const [liveCount, setLiveCount] = useState<{ sessionId: number; presentCount: number } | null>(null);
   const [summary, setSummary] = useState<{ sessionId: number; attendances: SessionAttendance[] } | null>(null);
   const [starting, setStarting] = useState(false);
@@ -136,7 +141,11 @@ export default function HomePage() {
         const remainingMs = new Date(session.windowExpiry).getTime() - new Date(session.serverTime).getTime();
         if (remainingMs > 0) {
           setLiveCount({ sessionId: Number(session.id), presentCount: session.presentCount ?? 0 });
-          setActiveSession({ ...session, windowSeconds: Math.ceil(remainingMs / 1000) });
+          setActiveSession({
+            ...session,
+            windowSeconds: Math.ceil(remainingMs / 1000),
+            configuredWindowSeconds: session.windowSeconds ?? sessionSeconds,
+          });
         } else {
           // The window is over but the session was never closed: close it and show the summary
           handleEndSessionRef.current({ id: Number(session.id) });
@@ -153,9 +162,13 @@ export default function HomePage() {
 
   // ─── Starting a session ─────────────────────────────────────────────────────
   const handleStartPress = async (subject: Subject) => {
+    if (!confirmStart) {
+      startSessionFor(subject);
+      return;
+    }
     const ok = await confirmDialog({
       title: 'Start Attendance',
-      message: `Start an attendance session for "${subject.name}"?\n\nStudents get a few seconds to type the code you show them, so start only when the class is ready.`,
+      message: `Start a ${sessionSeconds}-second attendance session for "${subject.name}"?\n\nStart only when the class is ready.`,
       confirmLabel: 'Start',
     });
     if (ok) startSessionFor(subject);
@@ -176,12 +189,18 @@ export default function HomePage() {
         date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
         startTime: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
         endTime: `${pad(later.getHours())}:${pad(later.getMinutes())}`,
+        windowSeconds: sessionSeconds,
       });
       // Countdown length comes from the server's window, not a hard-coded number
       const windowMs = new Date(session.windowExpiry).getTime() - new Date(session.serverTime).getTime();
-      const windowSeconds = windowMs > 0 ? Math.ceil(windowMs / 1000) : session.windowSeconds || 15;
+      const windowSeconds = windowMs > 0 ? Math.ceil(windowMs / 1000) : session.windowSeconds || sessionSeconds;
       setLiveCount(null);
-      setActiveSession({ ...session, subjectName: subject.name, windowSeconds });
+      setActiveSession({
+        ...session,
+        subjectName: subject.name,
+        windowSeconds,
+        configuredWindowSeconds: session.windowSeconds ?? sessionSeconds,
+      });
     } catch (err) {
       toast(getErrorMessage(err, 'Failed to start the session. Please try again.'), 'error');
     } finally {
@@ -348,7 +367,9 @@ export default function HomePage() {
           subjectName={activeSession.subjectName || liveSubject?.name || ''}
           correctCode={activeSession.correctCode}
           presentCount={liveCount && liveCount.sessionId === Number(activeSession.id) ? liveCount.presentCount : 0}
+          totalEnrolled={liveSubject?._count?.enrollments ?? 0}
           duration={activeSession.windowSeconds}
+          configuredDuration={activeSession.configuredWindowSeconds ?? activeSession.windowSeconds ?? sessionSeconds}
           ending={ending}
           onEndSession={() => handleEndSession()}
         />
@@ -378,16 +399,14 @@ function subjectMeta(subject: Subject): string {
 }
 
 function SubjectCard({ subject, live, onOpen, onStart }: { subject: Subject; live: boolean; onOpen: () => void; onStart: () => void }) {
-  const practical = subject.type === 'practical';
   return (
     <div className={`bg-light-card rounded-3xl p-4 border shadow-card mb-3 ${live ? 'border-success' : 'border-light-border'}`}>
       <button type="button" onClick={onOpen} className="w-full flex items-center text-left" aria-label={`Open ${subject.name}`}>
         <span
-          className={`w-[46px] h-[46px] rounded-2xl flex items-center justify-center mr-3 shrink-0 ${
-            practical ? 'bg-gold-bg text-gold' : 'bg-light-primaryBg text-primary'
-          }`}
+          className="w-[46px] h-[46px] rounded-2xl flex items-center justify-center mr-3 shrink-0"
+          style={{ backgroundColor: '#F0EBFA', color: '#5632B5' }}
         >
-          {practical ? <FlaskConical size={22} /> : <BookOpen size={22} />}
+          <BookOpen size={21} strokeWidth={2} />
         </span>
         <span className="flex-1 min-w-0 mr-2">
           <span className="block text-light-text font-bold text-base leading-5 line-clamp-2">{subject.name}</span>

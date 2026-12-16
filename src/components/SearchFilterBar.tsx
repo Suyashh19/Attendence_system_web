@@ -20,8 +20,8 @@ export function SearchFilterBar({ value, onChange, placeholder, filterCount, onO
   return (
     <div>
       <div className="flex items-center">
-        <div className="flex-1 min-w-0 flex items-center bg-light-card border border-light-border rounded-2xl px-4 h-[46px] focus-within:border-primary">
-          <Search size={18} className="text-light-subtle mr-2.5 shrink-0" />
+        <div className="flex-1 min-w-0 flex items-center bg-light-card border border-light-border rounded-2xl px-3.5 h-[46px] focus-within:border-primary">
+          <Search size={17} className="text-light-subtle mr-2 shrink-0" />
           <input
             type="search"
             value={value}
@@ -30,7 +30,7 @@ export function SearchFilterBar({ value, onChange, placeholder, filterCount, onO
             autoCapitalize="none"
             autoCorrect="off"
             enterKeyHint="search"
-            className="flex-1 min-w-0 bg-transparent outline-none text-light-text font-medium placeholder:text-light-subtle"
+            className="flex-1 min-w-0 bg-transparent outline-none text-light-text text-[14px] font-medium placeholder:text-light-subtle"
           />
           {value && (
             <button type="button" onClick={() => onChange('')} aria-label="Clear search" className="text-light-subtle">
