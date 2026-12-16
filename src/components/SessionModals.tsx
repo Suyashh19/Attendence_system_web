@@ -271,7 +271,7 @@ export function AttendanceSummarySheet({ sessionId, attendances: initial, onClos
       open={sessionId !== null}
       onClose={onClose}
       title="Lecture Summary"
-      subtitle={`${attendances.length} ${attendances.length === 1 ? 'student' : 'students'} in this class`}
+      subtitle={`${attendances.length} ${attendances.length === 1 ? 'student' : 'students'} in this subject`}
       tall
     >
       <div className="flex gap-3 mb-3 shrink-0">

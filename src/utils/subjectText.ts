@@ -8,19 +8,19 @@ export function deleteWarning(subjectName: string, summary: SubjectSummary | nul
     ? `This permanently removes ${plural(summary.lectures, 'lecture', 'lectures')}, ` +
       `${plural(summary.records, 'attendance record', 'attendance records')} and ` +
       `${plural(summary.students, 'student enrollment', 'student enrollments')}.`
-    : 'This permanently wipes all attendance data for this class.';
+    : 'This permanently wipes all attendance data for this subject.';
 
   return `Delete "${subjectName}"?\n\n${loss}\n\nIf you want to keep a record, download the Excel file from Reports first.`;
 }
 
-/** What faculty send to students on WhatsApp so they can join the class. */
+/** What faculty send to students on WhatsApp so they can join the subject. */
 export function shareMessage(subject: Pick<Subject, 'name' | 'code' | 'type' | 'span'>): string {
   const kind = subject.type === 'practical' ? 'Practical' : 'Theory';
   const label = [subject.name, kind, subject.span].filter(Boolean).join(' · ');
   return (
     `Join ${label} on the Attendance System app.\n\n` +
     `Subject code: ${subject.code}\n\n` +
-    `Open the app, tap Enroll on the Classes tab and enter this code.`
+    `Open the app, tap Enroll on the Subjects tab and enter this code.`
   );
 }
 

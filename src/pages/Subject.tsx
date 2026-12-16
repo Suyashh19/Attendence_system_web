@@ -23,6 +23,8 @@ import {
   Copy,
   CheckCheck,
   UserPlus,
+  MoreHorizontal,
+  ArrowUpDown,
 } from 'lucide-react';
 import {
   getMySubjects,
@@ -48,6 +50,7 @@ import { confirmDialog, toast } from '../components/Dialog';
 import { CreateSubjectSheet } from '../components/SubjectSheets';
 import { LeaveRejectSheet } from '../components/LeaveRejectSheet';
 import { AddStudentSheet } from '../components/AddStudentSheet';
+import { Sheet } from '../components/Sheet';
 
 type Tab = 'students' | 'requests' | 'leaves' | 'lectures';
 
@@ -83,6 +86,8 @@ function SubjectView({ subject }: { subject: Subject }) {
   const [showDuplicate, setShowDuplicate] = useState(false);
   const [showAddStudent, setShowAddStudent] = useState(false);
   const [rejecting, setRejecting] = useState<LeaveRequest | null>(null);
+  const [showMenu, setShowMenu] = useState(false);
+  const [lowestFirst, setLowestFirst] = useState(false);
 
   const enrollments = useQuery({ queryKey: ['enrollments', subjectId], queryFn: () => getSubjectEnrollments(subjectId) });
   const analytics = useQuery({ queryKey: ['subject-analytics', subjectId], queryFn: () => getSubjectAnalytics(subjectId) });
@@ -137,7 +142,7 @@ function SubjectView({ subject }: { subject: Subject }) {
     onSuccess: (count) => {
       queryClient.invalidateQueries({ queryKey: ['enrollments', subjectId] });
       queryClient.invalidateQueries({ queryKey: ['subjects'] });
-      toast(`${count} ${count === 1 ? 'student was' : 'students were'} added to the class.`);
+      toast(`${count} ${count === 1 ? 'student was' : 'students were'} added to the subject.`);
     },
     onError: (err) => toast(getErrorMessage(err, 'Could not approve. Please try again.'), 'error'),
   });
@@ -217,7 +222,7 @@ function SubjectView({ subject }: { subject: Subject }) {
 
   const confirmRemove = async (student: EnrolledStudent) => {
     const ok = await confirmDialog({
-      title: 'Remove from class',
+      title: 'Remove from subject',
       message: `${student.name || 'This student'} will no longer be able to mark attendance for ${subject.name}. Their past records are kept, and you can add them back from the Requests tab.`,
       confirmLabel: 'Remove',
       destructive: true,
@@ -264,10 +269,18 @@ function SubjectView({ subject }: { subject: Subject }) {
         if (!q) return true;
         return [s.name, s.prn, s.email].some((v) => v && String(v).toLowerCase().includes(q));
       })
-      .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      .sort((a, b) => {
+        if (lowestFirst) {
+          // Lowest attendance first; students with no classes yet go last
+          const pa = percentOf(a.id);
+          const pb = percentOf(b.id);
+          if (pa !== pb) return (pa ?? Infinity) - (pb ?? Infinity);
+        }
+        return (a.name || '').localeCompare(b.name || '');
+      });
     // percentOf reads summaryByStudent
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [approved, search, onlyLow, summaryByStudent]);
+  }, [approved, search, onlyLow, lowestFirst, summaryByStudent]);
 
   const isLoading = tab === 'lectures' ? sessions.isLoading : tab === 'leaves' ? leaves.isLoading : enrollments.isLoading;
   const loadFailed = tab === 'lectures' ? sessions.isError : tab === 'leaves' ? leaves.isError : enrollments.isError;
@@ -281,7 +294,7 @@ function SubjectView({ subject }: { subject: Subject }) {
         ? 'No requests waiting for you.'
         : tab === 'leaves'
           ? 'No leave requests. When a student applies, it appears here.'
-          : 'No lectures yet. Start attendance from the Classes tab.';
+          : 'No lectures yet. Start attendance from the Subjects tab.';
 
   const isEmpty =
     tab === 'students'
@@ -300,10 +313,8 @@ function SubjectView({ subject }: { subject: Subject }) {
         back
       >
         <div className="flex gap-2 mt-4">
-          <HeaderButton icon={Pencil} label="Edit" onClick={() => setShowEdit(true)} />
-          <HeaderButton icon={Share2} label="Share" onClick={() => void shareSubjectCode(subject)} />
-          <HeaderButton icon={Copy} label="Copy" onClick={() => setShowDuplicate(true)} />
-          <HeaderButton icon={Trash2} label="Delete" onClick={confirmDelete} busy={deleting} />
+          <HeaderButton icon={Share2} label="Share code" onClick={() => void shareSubjectCode(subject)} />
+          <HeaderButton icon={MoreHorizontal} label="Options" onClick={() => setShowMenu(true)} busy={deleting} />
         </div>
         <div className="flex gap-2 mt-3">
           <Stat value={approved.length} label="Students" />
@@ -361,13 +372,16 @@ function SubjectView({ subject }: { subject: Subject }) {
                     </button>
                   )}
                 </div>
-                <Chip
-                  label={`Below ${MIN_ATTENDANCE_PERCENT}% · ${lowCount}`}
-                  icon={AlertCircle}
-                  tone="danger"
-                  selected={onlyLow}
-                  onClick={() => setOnlyLow(!onlyLow)}
-                />
+                <div className="flex gap-2">
+                  <Chip
+                    label={`Below ${MIN_ATTENDANCE_PERCENT}% · ${lowCount}`}
+                    icon={AlertCircle}
+                    tone="danger"
+                    selected={onlyLow}
+                    onClick={() => setOnlyLow(!onlyLow)}
+                  />
+                  <Chip label="Lowest first" icon={ArrowUpDown} selected={lowestFirst} onClick={() => setLowestFirst(!lowestFirst)} />
+                </div>
               </>
             )}
           </div>
@@ -451,6 +465,37 @@ function SubjectView({ subject }: { subject: Subject }) {
         }}
       />
 
+      <Sheet open={showMenu} onClose={() => setShowMenu(false)} title="Subject options">
+        <MenuRow
+          icon={Pencil}
+          label="Edit subject"
+          hint="Change the name, type or semester"
+          onClick={() => {
+            setShowMenu(false);
+            setShowEdit(true);
+          }}
+        />
+        <MenuRow
+          icon={Copy}
+          label="Make a copy"
+          hint="Start the same subject for a new semester"
+          onClick={() => {
+            setShowMenu(false);
+            setShowDuplicate(true);
+          }}
+        />
+        <MenuRow
+          icon={Trash2}
+          label="Delete subject"
+          hint="Removes its lectures and attendance records"
+          danger
+          onClick={() => {
+            setShowMenu(false);
+            void confirmDelete();
+          }}
+        />
+      </Sheet>
+
       <CreateSubjectSheet
         open={showEdit}
         subject={subject}
@@ -484,11 +529,26 @@ function HeaderButton({ icon: Icon, label, onClick, busy }: { icon: typeof Penci
       type="button"
       onClick={onClick}
       disabled={busy}
-      aria-label={`${label} subject`}
+      aria-label={label === 'Options' ? 'More options' : 'Share subject code'}
       className="tap flex-1 h-10 bg-white/10 border border-white/15 rounded-full flex items-center justify-center text-[13px] font-bold"
     >
       {busy ? <Loader2 size={16} className="animate-spin" /> : <Icon size={16} className="mr-1.5" />}
       {!busy && label}
+    </button>
+  );
+}
+
+/** One line in the subject options sheet. */
+function MenuRow({ icon: Icon, label, hint, onClick, danger }: { icon: typeof Pencil; label: string; hint: string; onClick: () => void; danger?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} className="w-full flex items-center py-3 text-left">
+      <span className={`w-11 h-11 rounded-2xl flex items-center justify-center mr-4 shrink-0 ${danger ? 'bg-danger-bg text-danger' : 'bg-light text-light-text'}`}>
+        <Icon size={20} />
+      </span>
+      <span className="flex-1">
+        <span className={`block font-bold text-[15px] ${danger ? 'text-danger' : 'text-light-text'}`}>{label}</span>
+        <span className="block text-light-muted text-xs font-medium mt-0.5">{hint}</span>
+      </span>
     </button>
   );
 }
@@ -556,7 +616,7 @@ function StudentRow({
             <Count label="Invalid" value={summary?.INVALID ?? 0} tone="bg-warning-bg text-warning" />
             {!!summary?.EXCUSED && <Count label="Excused" value={summary.EXCUSED} tone="bg-info-bg text-info" />}
           </div>
-          <Button title="Remove from class" variant="dangerSoft" size="sm" icon={UserMinus} onClick={onRemove} disabled={disabled} className="w-full" />
+          <Button title="Remove from subject" variant="dangerSoft" size="sm" icon={UserMinus} onClick={onRemove} disabled={disabled} className="w-full" />
         </div>
       )}
     </Card>

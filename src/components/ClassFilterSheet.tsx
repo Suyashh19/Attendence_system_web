@@ -13,6 +13,8 @@ interface ClassFilterSheetProps {
   counts: { all: number; theory: number; practical: number };
   /** Recent classes: the faculty's subjects, offered as a "Subject" filter */
   subjects?: { id: number; name: string; code: string; type: string }[];
+  /** The year and semester are chosen elsewhere (the semester switcher), so leave them out of the sheet */
+  hideSemester?: boolean;
 }
 
 const MAX_CHIP_NAME = 24;
@@ -40,7 +42,7 @@ const TERM_OPTIONS: { key: TermKey; label: string }[] = [
 ];
 
 /** Type, academic year and semester filters. Changes apply as they are made. */
-export function ClassFilterSheet({ open, onClose, filters, onChange, years, counts, subjects }: ClassFilterSheetProps) {
+export function ClassFilterSheet({ open, onClose, filters, onChange, years, counts, subjects, hideSemester }: ClassFilterSheetProps) {
   const current = currentAcademicYear();
   const active = activeFilterCount(filters);
 
@@ -54,7 +56,7 @@ export function ClassFilterSheet({ open, onClose, filters, onChange, years, coun
         className="mb-5"
       />
 
-      {years.length > 0 && (
+      {!hideSemester && years.length > 0 && (
         <>
           <p className="text-light-text font-semibold mb-2 ml-1 text-[13px]">Academic year</p>
           <div className="flex flex-wrap gap-2 mb-4">
@@ -88,13 +90,19 @@ export function ClassFilterSheet({ open, onClose, filters, onChange, years, coun
         </>
       )}
 
-      <p className="text-light-text font-semibold mb-2 ml-1 text-[13px]">Semester</p>
-      <SegmentedControl<TermKey>
-        options={TERM_OPTIONS}
-        value={filters.term ?? 'all'}
-        onChange={(key) => onChange({ ...filters, term: key === 'all' ? null : key })}
-        className="mb-6"
-      />
+      {!hideSemester ? (
+        <>
+          <p className="text-light-text font-semibold mb-2 ml-1 text-[13px]">Semester</p>
+          <SegmentedControl<TermKey>
+            options={TERM_OPTIONS}
+            value={filters.term ?? 'all'}
+            onChange={(key) => onChange({ ...filters, term: key === 'all' ? null : key })}
+            className="mb-6"
+          />
+        </>
+      ) : (
+        <div className="mb-2" />
+      )}
 
       <div className="flex gap-3">
         <Button title="Clear all" variant="outline" onClick={() => onChange(NO_FILTERS)} disabled={active === 0} className="flex-1" />

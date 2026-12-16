@@ -73,6 +73,12 @@ export function CreateSubjectSheet({ open, onClose, onSuccess, subject, prefill 
       return;
     }
 
+    const hasOldLabel = !!subject?.span && !parseSpan(subject.span);
+    if (!values.year && !hasOldLabel) {
+      toast('Choose the academic year this subject belongs to.', 'error');
+      return;
+    }
+
     const span = values.year ? formatSpan(values.year, values.term) : '';
 
     try {
@@ -108,7 +114,7 @@ export function CreateSubjectSheet({ open, onClose, onSuccess, subject, prefill 
 
   const title = editing ? 'Edit subject' : prefill ? 'Duplicate subject' : 'New subject';
   const subtitle = editing
-    ? 'Students already in the class stay enrolled.'
+    ? 'Students already in the subject stay enrolled.'
     : prefill
       ? 'Give the copy a new code and check its academic year. It starts with no students.'
       : 'Students enroll with the subject code you set here.';
@@ -127,15 +133,14 @@ export function CreateSubjectSheet({ open, onClose, onSuccess, subject, prefill 
           autoCorrect="off"
         />
 
-        <p className="text-light-text font-semibold mb-2 ml-1 text-[13px]">Academic year (optional)</p>
+        <p className="text-light-text font-semibold mb-2 ml-1 text-[13px]">Academic year</p>
         <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 mb-4">
           {yearOptions.map((year) => (
             <Chip
               key={year}
               label={year === currentAcademicYear() ? `${year} · Current` : year}
               selected={values.year === year}
-              // Tapping the chosen year again clears it
-              onClick={() => setValues({ ...values, year: values.year === year ? '' : year })}
+              onClick={() => setValues({ ...values, year })}
             />
           ))}
         </div>

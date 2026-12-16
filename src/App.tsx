@@ -11,6 +11,7 @@ import LecturePage from './pages/Lecture';
 import ReportsPage from './pages/Reports';
 import ProfilePage from './pages/Profile';
 import SettingsPage from './pages/Settings';
+import LeaveRequestsPage from './pages/LeaveRequests';
 
 // Signed-in screens; anyone else goes to the sign-in page
 function RequireAuth() {
@@ -39,9 +40,10 @@ export default function App() {
             <Route index element={<HomePage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/settings" element={<SettingsPage />} />
             <Route path="/subject/:id" element={<SubjectPage />} />
             <Route path="/lecture/:id" element={<LecturePage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/leave-requests" element={<LeaveRequestsPage />} />
           </Route>
         </Route>
 

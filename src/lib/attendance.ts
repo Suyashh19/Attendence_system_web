@@ -78,6 +78,7 @@ export async function startSession(params: {
   date: string;
   startTime: string;
   endTime: string;
+  /** Attendance window length in seconds (10-60); the server uses 15 when it is missing */
   windowSeconds?: number;
 }): Promise<FacultySession> {
   const { data } = await api.post('/sessions/start', params);
