@@ -30,24 +30,26 @@ textarea {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* The dark gradient surface behind every screen header (Hero in the app) */
-.hero {
-  background: linear-gradient(135deg, #17132b 0%, #251c52 55%, #3a2196 100%);
-}
+@layer components {
+  /* The dark gradient surface behind every screen header (Hero in the app) */
+  .hero {
+    background: linear-gradient(135deg, #17132b 0%, #251c52 55%, #3a2196 100%);
+  }
 
-.hero-surface {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(135deg, #17132b 0%, #251c52 55%, #3a2196 100%);
-}
+  .hero-surface {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #17132b 0%, #251c52 55%, #3a2196 100%);
+  }
 
-.hero-surface > :not(.hero-bg) {
-  position: relative;
-  z-index: 1;
-}
+  .hero-surface > :not(.hero-bg) {
+    position: relative;
+    z-index: 1;
+  }
 
-.tap {
-  @apply transition-transform duration-100 active:scale-[0.97];
+  .tap {
+    @apply transition-transform duration-100 active:scale-[0.97];
+  }
 }
 
 @keyframes sheet-up {

@@ -55,7 +55,7 @@ export default function HomePage() {
   // Bumped when the page comes back into view, to re-check for a running session
   const [visibleTick, setVisibleTick] = useState(0);
 
-  const { data: subjects = [], isLoading, isError, refetch, isFetching } = useQuery({
+  const { data: subjects = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['subjects'],
     queryFn: getMySubjects,
   });
@@ -266,15 +266,7 @@ export default function HomePage() {
     <div>
       <Hero as="header" className="px-5 pb-6 text-white mb-3" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 16px)' }}>
         <div className="flex items-center">
-          <h1 className="flex-1 min-w-0 mr-2 text-white text-[22px] font-extrabold truncate">Hello, {firstName}</h1>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            aria-label="Refresh"
-            className="tap w-11 h-11 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mr-2 shrink-0"
-          >
-            <RefreshCw size={18} className={isFetching ? 'animate-spin' : ''} />
-          </button>
+          <h1 className="flex-1 min-w-0 mr-2 text-white text-xl font-extrabold truncate">Hello, {firstName}</h1>
           <button
             type="button"
             onClick={() => setShowCreate(true)}

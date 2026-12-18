@@ -35,12 +35,12 @@ export function Hero({ children, className = '', style, flat = false, as: Tag = 
           </linearGradient>
           <linearGradient id={tone1Id} x1="1" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#FFFFFF" stopOpacity={0.06} />
-            <stop offset="0.45" stopColor="#8E66FF" stopOpacity={0.04} />
+            <stop offset="0.45" stopColor="#7556EA" stopOpacity={0.04} />
             <stop offset="1" stopColor="#3A2196" stopOpacity={0} />
           </linearGradient>
           <linearGradient id={tone2Id} x1="1" y1="0" x2="0.3" y2="0.7">
-            <stop offset="0" stopColor="#8E66FF" stopOpacity={0.08} />
-            <stop offset="0.5" stopColor="#6D3BF5" stopOpacity={0.03} />
+            <stop offset="0" stopColor="#7556EA" stopOpacity={0.08} />
+            <stop offset="0.5" stopColor="#5232D5" stopOpacity={0.03} />
             <stop offset="1" stopColor="#17132B" stopOpacity={0} />
           </linearGradient>
           <linearGradient id={tone3Id} x1="0" y1="0" x2="1" y2="1">
@@ -53,7 +53,7 @@ export function Hero({ children, className = '', style, flat = false, as: Tag = 
         <path d="M 15 0 L 100 0 L 100 38 L 0 60 L 0 44 Z" fill={`url(#${tone1Id})`} />
         <path d="M 48 0 L 100 0 L 100 24 L 20 44 Z" fill={`url(#${tone2Id})`} />
         <line x1="0" y1="60" x2="100" y2="38" stroke="rgba(255, 255, 255, 0.06)" strokeWidth="0.4" />
-        <line x1="20" y1="44" x2="100" y2="24" stroke="rgba(142, 102, 255, 0.08)" strokeWidth="0.35" />
+        <line x1="20" y1="44" x2="100" y2="24" stroke="rgba(117, 86, 234, 0.08)" strokeWidth="0.35" />
       </svg>
       {children}
     </Tag>

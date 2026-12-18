@@ -69,15 +69,16 @@ export function FacultySessionScreen({
   const showEarlyEnd = !windowClosed && totalWindowSeconds > 20;
 
   return createPortal(
-    <Hero
-      flat
-      className="fixed inset-0 z-50 flex flex-col px-6 text-white overflow-y-auto"
-      style={{
-        paddingTop: 'calc(env(safe-area-inset-top) + 24px)',
-        paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)',
-      }}
-    >
-      <div className="max-w-md w-full mx-auto flex-1 flex flex-col">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-navy">
+      <Hero
+        flat
+        className="min-h-dvh flex flex-col px-6 text-white"
+        style={{
+          paddingTop: 'calc(env(safe-area-inset-top) + 24px)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)',
+        }}
+      >
+        <div className="max-w-md w-full mx-auto flex-1 flex flex-col">
         {/* Which class, and whether the window is still open */}
         <div className="flex flex-col items-center">
           <span
@@ -154,7 +155,8 @@ export function FacultySessionScreen({
           )}
         </div>
       </div>
-    </Hero>,
+      </Hero>
+    </div>,
     document.body
   );
 }
