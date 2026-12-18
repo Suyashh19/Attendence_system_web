@@ -45,13 +45,13 @@ export default function ProfilePage() {
         </span>
       </Hero>
 
-      <div className="px-4 -mt-10">
+      <div className="relative z-10 px-4 -mt-10">
         <Card className="overflow-hidden mb-6">
           <div className="p-4 flex items-center">
             <span className="w-11 h-11 rounded-2xl bg-light-primaryBg text-primary flex items-center justify-center mr-4 shrink-0">
               <Mail size={20} />
             </span>
-            <div className="min-w-0">
+            <div className="flex-1 min-w-0">
               <p className="text-light-muted text-[11px] font-bold tracking-widest mb-1">EMAIL ADDRESS</p>
               <p className="text-light-text font-semibold text-[15px] truncate">{user?.email}</p>
             </div>
