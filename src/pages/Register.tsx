@@ -6,6 +6,7 @@ import { toast } from '../components/Dialog';
 import { sendSignupOtp, registerFaculty, loginUser } from '../lib/auth';
 import { getErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { usePreLoginStore } from '../store/preLoginStore';
 import { AuthShell } from './Login';
 import { useCooldown } from '../hooks/useCooldown';
 
@@ -15,6 +16,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export default function RegisterPage() {
   const navigate = useNavigate();
   const login = useAuthStore((s) => s.login);
+  const markIntroSeen = usePreLoginStore((s) => s.markIntroSeen);
   const [step, setStep] = useState<'details' | 'code'>('details');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -56,6 +58,7 @@ export default function RegisterPage() {
       await registerFaculty({ name: name.trim(), email: email.trim(), password, otp });
       // Sign straight in with the new account
       const res = await loginUser({ email: email.trim(), password });
+      markIntroSeen();
       login(res.token, res.user);
       toast('Account created. Welcome!');
       navigate('/', { replace: true });

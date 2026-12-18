@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { User, CreditCard, Mail, Smartphone } from 'lucide-react';
+import { User, CreditCard, Mail, UserPlus } from 'lucide-react';
 import { Sheet } from './Sheet';
-import { Button, Input } from './ui';
+import { AndroidIcon, AppleIcon, Button, Input } from './ui';
 import { toast } from './Dialog';
 import { addManualStudent } from '../lib/attendance';
 import { getErrorMessage } from '../lib/api';
@@ -78,7 +78,7 @@ export function AddStudentSheet({ open, subjectId, onClose, onSuccess }: AddStud
               platform === 'ios' ? 'bg-primary text-white' : 'text-light-muted'
             }`}
           >
-            <Smartphone size={14} className="mr-1.5" />
+            <AppleIcon size={15} className="mr-1.5" />
             iOS (iPhone)
           </button>
           <button
@@ -88,7 +88,7 @@ export function AddStudentSheet({ open, subjectId, onClose, onSuccess }: AddStud
               platform === 'android' ? 'bg-primary text-white' : 'text-light-muted'
             }`}
           >
-            <Smartphone size={14} className="mr-1.5" />
+            <AndroidIcon size={15} className="mr-1.5" />
             Android
           </button>
         </div>
@@ -120,10 +120,13 @@ export function AddStudentSheet({ open, subjectId, onClose, onSuccess }: AddStud
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        <div className="flex gap-3 mt-3">
-          <Button title="Cancel" variant="outline" onClick={onClose} disabled={loading} className="flex-1" />
-          <Button title="Add Student" type="submit" loading={loading} className="flex-1" />
-        </div>
+        <Button
+          title={loading ? 'Adding Student...' : 'Add Student to Class'}
+          icon={UserPlus}
+          type="submit"
+          loading={loading}
+          className="mt-2 w-full"
+        />
       </form>
     </Sheet>
   );

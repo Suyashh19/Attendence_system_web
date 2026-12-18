@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, Users, Search, XCircle, ArrowLeftRight } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Users, Search, XCircle, ArrowLeftRight, RefreshCw } from 'lucide-react';
 import { getSessionDetails, editAttendanceRecord } from '../lib/attendance';
 import { getErrorMessage } from '../lib/api';
 import { MIN_ATTENDANCE_PERCENT } from '../theme';
 import { ScreenHeader } from '../components/Layout';
-import { Avatar, Button, Card, Chip, EmptyState, ProgressRing, SectionLabel, StatusPill } from '../components/ui';
+import { Avatar, Button, Card, Chip, EmptyState, IosBadge, ProgressRing, SectionLabel, StatusPill } from '../components/ui';
 import { ListSkeleton } from '../components/Skeleton';
 import { confirmDialog, toast } from '../components/Dialog';
 import type { SessionDetailsResponse } from '../types';
@@ -18,7 +18,7 @@ export default function LecturePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['session-details', sessionId],
     queryFn: () => getSessionDetails(sessionId),
     enabled: !!sessionId,
@@ -105,7 +105,12 @@ export default function LecturePage() {
           tone="danger"
           title="Failed to load details"
           text="Check your internet connection and open this lecture again."
-          action={<Button title="Go Back" icon={ArrowLeft} onClick={() => navigate(-1)} />}
+          action={
+            <div className="flex gap-3">
+              <Button title="Go Back" variant="outline" icon={ArrowLeft} onClick={() => navigate(-1)} />
+              <Button title="Try Again" icon={RefreshCw} onClick={() => void refetch()} />
+            </div>
+          }
         />
       </div>
     );
@@ -131,6 +136,16 @@ export default function LecturePage() {
         title={session.subjectName}
         subtitle={new Date(session.date).toLocaleString('en-GB', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
         back
+        right={
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            aria-label="Refresh lecture"
+            className="tap ml-2 w-10 h-10 bg-white/10 border border-white/15 rounded-full flex items-center justify-center text-white shrink-0"
+          >
+            <RefreshCw size={17} className={isFetching ? 'animate-spin' : ''} />
+          </button>
+        }
       />
 
       <div className="p-4">
@@ -194,8 +209,9 @@ export default function LecturePage() {
               <Avatar name={item.name} size={44} />
               <div className="flex-1 min-w-0 mx-3">
                 <p className="text-light-text font-bold text-[15px] truncate">{item.name}</p>
-                <div className="flex items-center mt-1">
-                  {item.prn && <span className="text-light-muted text-[11px] font-medium">PRN: {item.prn}</span>}
+                <div className="flex items-center mt-1 min-w-0">
+                  {item.devicePlatform === 'ios' && <IosBadge />}
+                  {item.prn && <span className="text-light-muted text-[11px] font-medium truncate">PRN: {item.prn}</span>}
                 </div>
                 {item.status === 'INVALID' && item.reason ? (
                   <p className="text-warning text-[11px] font-medium mt-1 line-clamp-2">{item.reason}</p>

@@ -25,6 +25,7 @@ import {
   UserPlus,
   MoreHorizontal,
   ArrowUpDown,
+  RefreshCw,
 } from 'lucide-react';
 import {
   getMySubjects,
@@ -44,7 +45,7 @@ import { getErrorMessage } from '../lib/api';
 import { MIN_ATTENDANCE_PERCENT } from '../theme';
 import type { Subject, EnrolledStudent, LeaveRequest, StudentAttendanceSummary, SubjectSession } from '../types';
 import { ScreenHeader } from '../components/Layout';
-import { Avatar, Button, Card, Chip, EmptyState, ProgressRing, SectionLabel, SegmentedControl, StatusPill } from '../components/ui';
+import { Avatar, Button, Card, Chip, EmptyState, IosBadge, ProgressRing, SectionLabel, SegmentedControl, StatusPill } from '../components/ui';
 import { ListSkeleton } from '../components/Skeleton';
 import { confirmDialog, toast } from '../components/Dialog';
 import { CreateSubjectSheet } from '../components/SubjectSheets';
@@ -311,12 +312,14 @@ function SubjectView({ subject }: { subject: Subject }) {
         title={subject.name}
         subtitle={subjectSubtitle(subject)}
         back
+        right={
+          <div className="flex items-center ml-2">
+            <HeaderButton icon={Share2} label="Share subject code" onClick={() => void shareSubjectCode(subject)} />
+            <HeaderButton icon={MoreHorizontal} label="More options" onClick={() => setShowMenu(true)} busy={deleting} />
+          </div>
+        }
       >
-        <div className="flex gap-2 mt-4">
-          <HeaderButton icon={Share2} label="Share code" onClick={() => void shareSubjectCode(subject)} />
-          <HeaderButton icon={MoreHorizontal} label="Options" onClick={() => setShowMenu(true)} busy={deleting} />
-        </div>
-        <div className="flex gap-2 mt-3">
+        <div className="flex gap-2 mt-5">
           <Stat value={approved.length} label="Students" />
           <Stat value={pending.length} label="Requests" highlight={pending.length > 0} />
           <Stat value={lowCount} label={`Below ${MIN_ATTENDANCE_PERCENT}%`} highlight={lowCount > 0} />
@@ -356,7 +359,7 @@ function SubjectView({ subject }: { subject: Subject }) {
             />
             {approved.length > 0 && (
               <>
-                <div className="flex items-center bg-light-card border border-light-border rounded-2xl px-4 h-[46px] mb-3 focus-within:border-primary">
+                <div className="flex items-center bg-light-card border border-light-border rounded-2xl px-4 h-[52px] mb-3 focus-within:border-primary">
                   <Search size={18} className="text-light-subtle mr-2.5 shrink-0" />
                   <input
                     type="search"
@@ -462,10 +465,21 @@ function SubjectView({ subject }: { subject: Subject }) {
         onSuccess={() => {
           queryClient.invalidateQueries({ queryKey: ['enrollments', subjectId] });
           queryClient.invalidateQueries({ queryKey: ['subjects'] });
+          queryClient.invalidateQueries({ queryKey: ['subject-summary', subjectId] });
+          queryClient.invalidateQueries({ queryKey: ['subject-analytics', subjectId] });
         }}
       />
 
       <Sheet open={showMenu} onClose={() => setShowMenu(false)} title="Subject options">
+        <MenuRow
+          icon={RefreshCw}
+          label="Refresh subject"
+          hint="Reload students, requests, leaves and lectures"
+          onClick={() => {
+            setShowMenu(false);
+            void Promise.all([enrollments.refetch(), analytics.refetch(), leaves.refetch(), sessions.refetch()]);
+          }}
+        />
         <MenuRow
           icon={Pencil}
           label="Edit subject"
@@ -529,11 +543,10 @@ function HeaderButton({ icon: Icon, label, onClick, busy }: { icon: typeof Penci
       type="button"
       onClick={onClick}
       disabled={busy}
-      aria-label={label === 'Options' ? 'More options' : 'Share subject code'}
-      className="tap flex-1 h-10 bg-white/10 border border-white/15 rounded-full flex items-center justify-center text-[13px] font-bold"
+      aria-label={label}
+      className="tap ml-2 w-10 h-10 bg-white/10 border border-white/15 rounded-full flex items-center justify-center text-white shrink-0"
     >
-      {busy ? <Loader2 size={16} className="animate-spin" /> : <Icon size={16} className="mr-1.5" />}
-      {!busy && label}
+      {busy ? <Loader2 size={17} className="animate-spin" /> : <Icon size={17} />}
     </button>
   );
 }
@@ -590,8 +603,11 @@ function StudentRow({
         <Avatar name={student.name} size={46} />
         <span className="flex-1 min-w-0 mx-3">
           <span className="block text-light-text font-bold text-[15px] truncate">{student.name || 'Unnamed student'}</span>
-          <span className="block text-light-muted text-xs font-medium mt-0.5 truncate">
-            {student.prn ? `PRN ${student.prn}` : 'No PRN yet'}
+          <span className="flex items-center mt-0.5 min-w-0">
+            {student.devicePlatform === 'ios' && <IosBadge />}
+            <span className="text-light-muted text-xs font-medium truncate">
+              {student.prn ? `PRN: ${student.prn}` : 'No PRN yet'}
+            </span>
           </span>
         </span>
         {percent === null ? (

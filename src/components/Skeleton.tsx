@@ -1,3 +1,5 @@
+import { Hero } from './Layout';
+
 /** A grey block that pulses while content loads. */
 function Block({ className = '' }: { className?: string }) {
   return <div className={`bg-light-border/70 animate-pulse ${className}`} />;
@@ -32,7 +34,7 @@ export function ListSkeleton({ count = 4, className = '' }: { count?: number; cl
 export function TabSkeleton() {
   return (
     <div aria-busy aria-label="Loading">
-      <div className="hero rounded-b-[32px] px-5 pb-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 16px)' }}>
+      <Hero className="px-5 pb-6" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 16px)' }}>
         <div className="flex items-center">
           <Block className="w-12 h-12 rounded-full bg-white/15" />
           <Block className="h-6 w-40 rounded-md mx-3 flex-1 max-w-[10rem] bg-white/15" />
@@ -42,7 +44,7 @@ export function TabSkeleton() {
             <Block key={i} className="flex-1 h-[66px] rounded-2xl bg-white/10" />
           ))}
         </div>
-      </div>
+      </Hero>
       <div className="px-4 pt-6">
         <ListSkeleton count={3} />
       </div>

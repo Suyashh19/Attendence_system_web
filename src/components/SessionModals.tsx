@@ -8,13 +8,13 @@ import {
   CheckCircle2,
   XCircle,
   Hand,
-  Smartphone,
   ArrowLeftRight,
   Loader2,
 } from 'lucide-react';
 import { CountdownTimer } from './CountdownTimer';
+import { Hero } from './Layout';
 import { Sheet } from './Sheet';
-import { Avatar, Button, StatusPill } from './ui';
+import { AndroidIcon, AppleIcon, Avatar, Button, StatusPill } from './ui';
 import { confirmDialog, toast } from './Dialog';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { editAttendanceRecord } from '../lib/attendance';
@@ -69,8 +69,9 @@ export function FacultySessionScreen({
   const showEarlyEnd = !windowClosed && totalWindowSeconds > 20;
 
   return createPortal(
-    <div
-      className="hero fixed inset-0 z-50 flex flex-col px-6 text-white overflow-y-auto"
+    <Hero
+      flat
+      className="fixed inset-0 z-50 flex flex-col px-6 text-white overflow-y-auto"
       style={{
         paddingTop: 'calc(env(safe-area-inset-top) + 24px)',
         paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)',
@@ -153,7 +154,7 @@ export function FacultySessionScreen({
           )}
         </div>
       </div>
-    </div>,
+    </Hero>,
     document.body
   );
 }
@@ -290,7 +291,7 @@ export function AttendanceSummarySheet({ sessionId, attendances: initial, onClos
             selectedPlatform === 'ios' ? 'bg-primary text-white' : 'text-light-muted'
           }`}
         >
-          <Smartphone size={14} className="mr-1.5" />
+          <AppleIcon size={16} className="mr-1.5" />
           iOS Users ({iosStudents.length})
         </button>
         <button
@@ -302,7 +303,7 @@ export function AttendanceSummarySheet({ sessionId, attendances: initial, onClos
             selectedPlatform === 'android' ? 'bg-primary text-white' : 'text-light-muted'
           }`}
         >
-          <Smartphone size={14} className="mr-1.5" />
+          <AndroidIcon size={16} className="mr-1.5" />
           Android Users ({androidStudents.length})
         </button>
       </div>
@@ -318,7 +319,11 @@ export function AttendanceSummarySheet({ sessionId, attendances: initial, onClos
 
       {displayedStudents.length === 0 ? (
         <div className="flex-1 flex flex-col items-center justify-center py-10 text-center">
-          <Smartphone size={32} className="text-light-subtle mb-2" />
+          {selectedPlatform === 'ios' ? (
+            <AppleIcon size={34} className="text-light-subtle mb-2" />
+          ) : (
+            <AndroidIcon size={34} className="text-light-subtle mb-2" />
+          )}
           <p className="text-light-muted text-sm font-semibold whitespace-pre-line">
             {selectedPlatform === 'ios'
               ? 'No iOS students enrolled in this subject.\nYou can add one under Subject → Add Student.'

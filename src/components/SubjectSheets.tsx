@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { School, Tag, BookOpen, FlaskConical, Download, FileText, CheckCircle2 } from 'lucide-react';
+import { School, Tag, BookOpen, FlaskConical, Download, FileText, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import { Sheet } from './Sheet';
 import { Button, Chip, Input, SegmentedControl } from './ui';
 import { toast } from './Dialog';
@@ -180,6 +180,7 @@ interface ExportSheetProps {
 
 export function ExportSheet({ open, onClose, subjects, initialSubjectId, loading, onConfirm }: ExportSheetProps) {
   const [subjectId, setSubjectId] = useState<number | undefined>(initialSubjectId);
+  const [choosingSubject, setChoosingSubject] = useState(false);
   const [rangeKey, setRangeKey] = useState<RangeKey>('30d');
   const [start, setStart] = useState(() => toInputDate(presetRange('30d').from));
   const [end, setEnd] = useState(() => toInputDate(presetRange('30d').to));
@@ -195,6 +196,7 @@ export function ExportSheet({ open, onClose, subjects, initialSubjectId, loading
   useEffect(() => {
     if (!open) return;
     setSubjectId(initialSubjectId ?? subjects[0]?.id);
+    setChoosingSubject(false);
     pickPreset('30d');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialSubjectId]);
@@ -217,27 +219,50 @@ export function ExportSheet({ open, onClose, subjects, initialSubjectId, loading
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title="Download report" subtitle={selected ? subjectSubtitle(selected) : "An Excel sheet of every student's status for each lecture."}>
-      <p className="text-light-muted font-bold text-xs tracking-widest mb-3">SUBJECT</p>
-      <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 mb-6">
-        {subjects.map((s) => {
-          const isSelected = s.id === subjectId;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => setSubjectId(s.id)}
-              aria-pressed={isSelected}
-              className={`shrink-0 px-4 h-11 rounded-full flex items-center text-sm font-bold border-[1.5px] ${
-                isSelected ? 'bg-light-primaryBg border-primary text-primary' : 'bg-light border-light-border text-light-text'
-              }`}
-            >
-              {isSelected && <CheckCircle2 size={16} className="mr-1.5" />}
-              {s.code}
-            </button>
-          );
-        })}
-      </div>
+    <Sheet open={open} onClose={onClose} title="Download report" subtitle="An Excel sheet of every student's status for each lecture.">
+      <p className="text-light-muted font-bold text-xs tracking-widest mb-2">SUBJECT</p>
+      <button
+        type="button"
+        onClick={() => setChoosingSubject((v) => !v)}
+        aria-expanded={choosingSubject}
+        aria-label={selected ? `Subject ${selected.name}. Tap to change` : 'Choose a subject'}
+        className="w-full flex items-center bg-light rounded-2xl border border-light-border px-4 py-3 mb-5 text-left"
+      >
+        <span className="flex-1 min-w-0 mr-3">
+          <span className="block text-light-text font-bold text-[15px] truncate">{selected?.name ?? 'Choose a subject'}</span>
+          {selected && <span className="block text-light-muted text-xs font-medium mt-0.5 truncate">{subjectSubtitle(selected)}</span>}
+        </span>
+        <span className="text-primary text-xs font-bold mr-1 shrink-0">{choosingSubject ? 'Close' : 'Change'}</span>
+        {choosingSubject ? <ChevronUp size={16} className="text-primary shrink-0" /> : <ChevronDown size={16} className="text-primary shrink-0" />}
+      </button>
+
+      {choosingSubject && (
+        <div className="mb-5 -mt-2 max-h-[220px] overflow-y-auto space-y-2">
+          {subjects.map((s) => {
+            const isSelected = s.id === subjectId;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  setSubjectId(s.id);
+                  setChoosingSubject(false);
+                }}
+                aria-pressed={isSelected}
+                className={`w-full flex items-center px-4 py-3 rounded-2xl border text-left ${
+                  isSelected ? 'bg-light-primaryBg border-primary' : 'bg-light-card border-light-border'
+                }`}
+              >
+                <span className="flex-1 min-w-0 mr-3">
+                  <span className={`block font-bold text-sm truncate ${isSelected ? 'text-primary' : 'text-light-text'}`}>{s.name}</span>
+                  <span className="block text-light-muted text-xs font-medium mt-0.5 truncate">{subjectSubtitle(s)}</span>
+                </span>
+                {isSelected && <CheckCircle2 size={18} className="text-primary shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <p className="text-light-muted font-bold text-xs tracking-widest mb-3">DATE RANGE</p>
       <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 mb-3">

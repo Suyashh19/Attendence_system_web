@@ -32,10 +32,18 @@ textarea {
 
 /* The dark gradient surface behind every screen header (Hero in the app) */
 .hero {
-  background:
-    radial-gradient(circle at 90% 0%, rgba(142, 102, 255, 0.6), rgba(142, 102, 255, 0) 150px),
-    radial-gradient(circle at 0% 100%, rgba(249, 96, 59, 0.3), rgba(249, 96, 59, 0) 120px),
-    linear-gradient(135deg, #17132b, #3a2196);
+  background: linear-gradient(135deg, #17132b 0%, #251c52 55%, #3a2196 100%);
+}
+
+.hero-surface {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #17132b 0%, #251c52 55%, #3a2196 100%);
+}
+
+.hero-surface > :not(.hero-bg) {
+  position: relative;
+  z-index: 1;
 }
 
 .tap {
@@ -66,6 +74,44 @@ textarea {
 
 .animate-fade-in {
   animation: fade-in 0.2s ease-out;
+}
+
+@keyframes stage-float {
+  0%,
+  100% {
+    transform: translateY(-2.5px) rotateX(-2deg) rotateY(2.5deg);
+  }
+  50% {
+    transform: translateY(2.5px) rotateX(2deg) rotateY(-2.5deg);
+  }
+}
+
+.animate-stage-float {
+  animation: stage-float 6.8s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+@keyframes tile-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.animate-tile-shake {
+  animation: tile-shake 0.26s ease-in-out;
 }
 
 /* Phone-sized base text: every rem-based size and gap scales from this */

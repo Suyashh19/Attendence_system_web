@@ -1,8 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { Mail, LogOut, Briefcase, Share, PlusSquare, Settings, LifeBuoy, ShieldCheck } from 'lucide-react';
+import { Mail, LogOut, Briefcase, Share, Share2, PlusSquare, Settings, LifeBuoy, ShieldCheck } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { SERVER_URL } from '../lib/api';
+import { shareAppWithFaculty } from '../lib/share';
 import { Card, SectionLabel } from '../components/ui';
+import { Hero } from '../components/Layout';
 import { confirmDialog } from '../components/Dialog';
 import { SettingsRow } from '../components/SettingsRow';
 
@@ -30,7 +32,7 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <header className="hero rounded-b-[32px] px-5 pb-16 flex flex-col items-center text-white" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 24px)' }}>
+      <Hero as="header" className="px-5 pb-16 flex flex-col items-center text-white" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 24px)' }}>
         <div className="w-[100px] h-[100px] rounded-full border-2 border-gold flex items-center justify-center mb-4">
           <div className="w-[86px] h-[86px] bg-white/15 rounded-full flex items-center justify-center text-4xl font-extrabold">
             {user?.name?.charAt(0).toUpperCase() || 'U'}
@@ -41,7 +43,7 @@ export default function ProfilePage() {
           <Briefcase size={12} className="mr-1.5" />
           Faculty account
         </span>
-      </header>
+      </Hero>
 
       <div className="px-4 -mt-10">
         <Card className="overflow-hidden mb-6">
@@ -71,8 +73,15 @@ export default function ProfilePage() {
           <SettingsRow
             icon={Settings}
             title="Settings"
-            subtitle="Password, manage account, semester months and preferences"
+            subtitle="Password, semester months and preferences"
             onClick={() => navigate('/settings')}
+            divider
+          />
+          <SettingsRow
+            icon={Share2}
+            title="Share & Refer"
+            subtitle="Recommend this app to other faculty members"
+            onClick={() => void shareAppWithFaculty()}
             divider
           />
           <SettingsRow icon={LogOut} title="Sign Out" subtitle="You will need to sign in again" onClick={handleLogout} />

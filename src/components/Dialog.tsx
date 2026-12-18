@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, Info } from 'lucide-react';
 import { Button } from './ui';
 
 // Stand-ins for the app's Alert.alert: a confirm dialog that returns a promise, and a toast.
@@ -50,10 +50,17 @@ export function DialogHost() {
       {confirm && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-6" role="alertdialog" aria-modal>
           <div className="absolute inset-0 bg-navy/55 animate-fade-in" onClick={() => close(false)} />
-          <div className="relative w-full max-w-sm bg-light-card rounded-3xl p-6 animate-fade-in">
-            <h2 className="text-light-text text-lg font-extrabold">{confirm.title}</h2>
-            <p className="text-light-muted text-sm font-medium mt-2 leading-5 whitespace-pre-line">{confirm.message}</p>
-            <div className="flex mt-6 gap-3">
+          <div className="relative w-full max-w-[340px] bg-light-card rounded-2xl px-5 pt-5 pb-4 flex flex-col items-center shadow-card animate-fade-in">
+            <div
+              className={`w-11 h-11 rounded-full flex items-center justify-center mb-3 ${
+                confirm.destructive ? 'bg-danger-bg text-danger' : 'bg-light-primaryBg text-primary'
+              }`}
+            >
+              {confirm.destructive ? <AlertTriangle size={24} /> : <Info size={24} />}
+            </div>
+            <h2 className="text-light-text text-base font-bold text-center">{confirm.title}</h2>
+            <p className="text-light-muted text-sm mt-1.5 leading-5 text-center whitespace-pre-line">{confirm.message}</p>
+            <div className="flex w-full mt-5 gap-3">
               <Button title={confirm.cancelLabel ?? 'Cancel'} variant="outline" size="sm" className="flex-1" onClick={() => close(false)} />
               <Button
                 title={confirm.confirmLabel ?? 'OK'}

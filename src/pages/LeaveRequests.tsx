@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Calendar, Check, CheckCheck, CloudOff, X } from 'lucide-react';
+import { BookOpen, Calendar, Check, CheckCheck, CloudOff, RefreshCw, X } from 'lucide-react';
 import { approveAllLeaves, getPendingLeaves, reviewLeave } from '../lib/leaves';
 import { getErrorMessage } from '../lib/api';
 import type { LeaveRequest } from '../types';
@@ -89,6 +89,16 @@ export default function LeaveRequestsPage() {
         title="Leave requests"
         subtitle={list.length > 0 ? `${list.length} waiting across your subjects` : 'Across all your subjects'}
         back
+        right={
+          <button
+            type="button"
+            onClick={() => void leaves.refetch()}
+            aria-label="Refresh leave requests"
+            className="tap ml-2 w-10 h-10 bg-white/10 border border-white/15 rounded-full flex items-center justify-center text-white shrink-0"
+          >
+            <RefreshCw size={17} className={leaves.isFetching ? 'animate-spin' : ''} />
+          </button>
+        }
       >
         {list.length > 1 && (
           <Button

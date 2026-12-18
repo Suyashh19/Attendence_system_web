@@ -144,38 +144,33 @@ export default function SettingsPage() {
           <div className="px-4 py-4 border-b border-light-border">
             <p className="text-light-text font-semibold text-[15px]">Attendance time</p>
             <p className="text-light-muted text-xs font-medium mt-0.5 mb-3">
-              How many seconds students get to enter the code ({MIN_SESSION_SECONDS}s to {MAX_SESSION_SECONDS}s). Sessions longer than 20s also allow ending early.
+              How many seconds students get to type the code after you start a session.
             </p>
 
             {/* 10s, 15s, 30s presets */}
-            <div className="flex gap-2 mb-3">
-              {SESSION_SECONDS_OPTIONS.map((seconds) => {
-                const selected = sessionSeconds === seconds;
-                return (
-                  <button
-                    key={seconds}
-                    type="button"
-                    onClick={() => {
-                      setCustomError(null);
-                      update({ sessionSeconds: seconds });
-                    }}
-                    aria-pressed={selected}
-                    className={`tap flex-1 h-11 rounded-xl font-bold text-sm border transition-colors ${
-                      selected
-                        ? 'bg-primary text-white border-primary shadow-glow'
-                        : 'bg-light text-light-text border-light-border'
-                    }`}
-                  >
-                    {seconds}s
-                  </button>
-                );
-              })}
+            <div className="flex flex-wrap gap-2 mb-3">
+              {SESSION_SECONDS_OPTIONS.map((seconds) => (
+                <Chip
+                  key={seconds}
+                  label={`${seconds}s`}
+                  selected={sessionSeconds === seconds}
+                  onClick={() => {
+                    setCustomInput('');
+                    setCustomError(null);
+                    update({ sessionSeconds: seconds });
+                  }}
+                />
+              ))}
             </div>
+
+            <p className="text-light-muted text-xs font-medium mt-1 mb-2">
+              Or enter custom seconds ({MIN_SESSION_SECONDS}s–{MAX_SESSION_SECONDS}s):
+            </p>
 
             {/* Custom 10s–60s manual entry */}
             <div className="flex items-center gap-2">
               <div
-                className={`flex-1 flex items-center bg-light border rounded-xl px-3.5 h-11 focus-within:border-primary ${
+                className={`flex-1 flex items-center bg-light border-[1.5px] rounded-xl px-3.5 h-11 focus-within:border-primary ${
                   customError ? 'border-danger' : 'border-light-border'
                 }`}
               >
@@ -185,7 +180,7 @@ export default function SettingsPage() {
                   maxLength={2}
                   value={customInput}
                   onChange={(e) => {
-                    setCustomInput(e.target.value.replace(/\D/g, ''));
+                    setCustomInput(e.target.value.replace(/\D/g, '').slice(0, 2));
                     if (customError) setCustomError(null);
                   }}
                   onKeyDown={(e) => {
@@ -194,7 +189,7 @@ export default function SettingsPage() {
                       handleSaveCustom();
                     }
                   }}
-                  placeholder={`Custom (${MIN_SESSION_SECONDS}–${MAX_SESSION_SECONDS}s)`}
+                  placeholder={`e.g. 25 (${MIN_SESSION_SECONDS}–${MAX_SESSION_SECONDS}s)`}
                   aria-label="Custom attendance time in seconds"
                   className="flex-1 min-w-0 bg-transparent outline-none text-light-text font-semibold text-sm placeholder:text-light-subtle"
                 />

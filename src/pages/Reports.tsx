@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Calendar, ChevronRight, BookOpen, Download, Library, Clock } from 'lucide-react';
+import { Calendar, ChevronRight, BookOpen, Download, Library, Clock, CloudOff, RefreshCw } from 'lucide-react';
 import { getMySubjects, getRecentSessions, exportAttendanceData } from '../lib/attendance';
 import { getErrorMessage } from '../lib/api';
-import { ScreenHeader } from '../components/Layout';
-import { Card, SectionLabel, SegmentedControl } from '../components/ui';
+import { TabHeader } from '../components/Layout';
+import { Button, Card, EmptyState, SectionLabel, SegmentedControl } from '../components/ui';
 import { ListSkeleton } from '../components/Skeleton';
 import { ExportSheet } from '../components/SubjectSheets';
 import { ClassFilterSheet } from '../components/ClassFilterSheet';
@@ -48,8 +48,20 @@ export default function ReportsPage() {
   const [recentQuery, setRecentQuery] = useState('');
   const [recentFilters, setRecentFilters] = useState<ClassFilters>(NO_FILTERS);
 
-  const { data: recent = [], isLoading: recentLoading } = useQuery({ queryKey: ['recent-sessions'], queryFn: () => getRecentSessions() });
-  const { data: subjects = [] } = useQuery({ queryKey: ['subjects'], queryFn: getMySubjects });
+  const {
+    data: recent = [],
+    isLoading: recentLoading,
+    isError: recentError,
+    isFetching: recentFetching,
+    refetch: refetchRecent,
+  } = useQuery({ queryKey: ['recent-sessions'], queryFn: () => getRecentSessions() });
+  const {
+    data: subjects = [],
+    isError: subjectsError,
+    isFetching: subjectsFetching,
+    refetch: refetchSubjects,
+  } = useQuery({ queryKey: ['subjects'], queryFn: getMySubjects });
+  const isFetching = tab === 'recent' ? recentFetching : subjectsFetching;
 
   const spanBySubject = useMemo(() => new Map(subjects.map((s) => [Number(s.id), s.span])), [subjects]);
   const scopeOpts = useMemo(() => scopeOptions(subjects, spanBySubject), [subjects, spanBySubject]);
@@ -98,12 +110,25 @@ export default function ReportsPage() {
 
   return (
     <div>
-      <ScreenHeader eyebrow="ATTENDANCE REPORTS" title="Reports" />
+      <TabHeader
+        eyebrow="ATTENDANCE REPORTS"
+        title="Reports"
+        right={
+          <button
+            type="button"
+            onClick={() => void (onRecent ? refetchRecent() : refetchSubjects())}
+            aria-label="Refresh"
+            className="tap w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white shrink-0"
+          >
+            <RefreshCw size={17} className={isFetching ? 'animate-spin' : ''} />
+          </button>
+        }
+      />
 
       <div className="px-4 pt-5">
         <SegmentedControl
           options={[
-            { key: 'reports' as const, label: 'Reports', icon: Download },
+            { key: 'reports' as const, label: 'Download reports', icon: Download },
             { key: 'recent' as const, label: 'Recent lectures', icon: Clock },
           ]}
           value={tab}
@@ -152,6 +177,14 @@ export default function ReportsPage() {
         {onRecent ? (
           recentLoading ? (
             <ListSkeleton count={3} />
+          ) : recentError ? (
+            <EmptyState
+              icon={CloudOff}
+              tone="danger"
+              title="Could not load lectures"
+              text="Check your internet connection and try again."
+              action={<Button title="Try Again" icon={RefreshCw} onClick={() => void refetchRecent()} />}
+            />
           ) : recentEntries.length === 0 ? (
             <EmptyCard icon={Calendar} text={
                 scopedRecent.length > 0
@@ -198,6 +231,14 @@ export default function ReportsPage() {
               );
             })
           )
+        ) : subjectsError ? (
+          <EmptyState
+            icon={CloudOff}
+            tone="danger"
+            title="Could not load subjects"
+            text="Check your internet connection and try again."
+            action={<Button title="Try Again" icon={RefreshCw} onClick={() => void refetchSubjects()} />}
+          />
         ) : filteredSubjects.length === 0 ? (
           <EmptyCard
             icon={Library}
@@ -231,7 +272,7 @@ export default function ReportsPage() {
                   <BookOpen size={20} strokeWidth={2} />
                 </span>
                 <div className="flex-1 min-w-0 mr-3">
-                  <p className="text-light-text font-bold text-base leading-5 line-clamp-2">{subject.name}</p>
+                  <p className="text-light-text font-bold text-base truncate">{subject.name}</p>
                   <p className="text-light-muted text-xs font-medium mt-1">
                     {subject.code} · {practical ? 'Practical' : 'Theory'}
                     {subject.span ? ` · ${subject.span}` : ''}

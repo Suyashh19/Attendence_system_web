@@ -2,16 +2,22 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Lock, ArrowRight, Smartphone } from 'lucide-react';
 import { Button, Input } from '../components/ui';
+import { Hero } from '../components/Layout';
 import { loginUser } from '../lib/auth';
 import { getErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { usePreLoginStore } from '../store/preLoginStore';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Card on the gradient, shared by the sign-in and reset-password screens (AuthShell in the app). */
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode }) {
   return (
-    <div className="hero min-h-dvh flex flex-col items-center px-5" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 48px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}>
+    <Hero
+      flat
+      className="min-h-dvh flex flex-col items-center px-5"
+      style={{ paddingTop: 'calc(env(safe-area-inset-top) + 48px)', paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}
+    >
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center text-white mb-8">
           <img src="/apple-touch-icon.png" alt="" className="w-16 h-16 rounded-2xl mb-4 shadow-glow" />
@@ -21,13 +27,14 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
         <div className="bg-light-card rounded-[28px] p-6 shadow-card">{children}</div>
         {footer}
       </div>
-    </div>
+    </Hero>
   );
 }
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const login = useAuthStore((s) => s.login);
+  const markIntroSeen = usePreLoginStore((s) => s.markIntroSeen);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
@@ -44,6 +51,7 @@ export default function LoginPage() {
     try {
       setLoading(true);
       const res = await loginUser({ email: email.trim(), password });
+      markIntroSeen();
       login(res.token, res.user);
       navigate('/', { replace: true });
     } catch (err) {
@@ -109,6 +117,11 @@ export default function LoginPage() {
             Create an account
           </Link>
         </p>
+        <div className="mt-3 text-center">
+          <Link to="/welcome" className="text-light-muted text-xs font-semibold hover:text-primary">
+            How Attendance System works
+          </Link>
+        </div>
       </form>
     </AuthShell>
   );

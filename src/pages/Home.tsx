@@ -8,12 +8,13 @@ import { getErrorMessage } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useSocket } from '../hooks/useSocket';
-import { Avatar, Button, Chip, EmptyState, SectionLabel, SegmentedControl } from '../components/ui';
+import { Button, Chip, EmptyState, SectionLabel, SegmentedControl } from '../components/ui';
+import { Hero } from '../components/Layout';
 import { confirmDialog, toast } from '../components/Dialog';
 import { CreateSubjectSheet } from '../components/SubjectSheets';
 import { TabSkeleton } from '../components/Skeleton';
 import { offerToShareSubject } from '../lib/share';
-import { NO_FILTERS, applyClassFilters } from '../utils/classesView';
+import { NO_FILTERS, applyClassFilters, buildClassList } from '../utils/classesView';
 import {
   OTHER_YEAR,
   currentAcademicYear,
@@ -101,12 +102,7 @@ export default function HomePage() {
     : yearGroup
       ? termSubjects.filter((s) => !typeFilter || s.type === typeFilter)
       : [];
-  // The running session's subject first, then by name
-  const listed = [...filtered].sort((a, b) => {
-    if (a.id === liveSubject?.id) return -1;
-    if (b.id === liveSubject?.id) return 1;
-    return a.name.localeCompare(b.name);
-  });
+  const listEntries = useMemo(() => buildClassList(filtered, liveSubject?.id ?? null), [filtered, liveSubject?.id]);
 
   // ─── Ending a session ───────────────────────────────────────────────────────
   // Also runs when the server closes the session by itself; the end call then just returns the roster
@@ -268,25 +264,25 @@ export default function HomePage() {
 
   return (
     <div>
-      <header className="hero rounded-b-[32px] px-5 pb-6 text-white mb-3" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 16px)' }}>
+      <Hero as="header" className="px-5 pb-6 text-white mb-3" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 16px)' }}>
         <div className="flex items-center">
-          <Avatar name={user?.name} size={48} onDark />
-          <h1 className="flex-1 min-w-0 mx-2.5 text-xl font-extrabold truncate">Hello, {firstName}</h1>
+          <h1 className="flex-1 min-w-0 mr-2 text-white text-[22px] font-extrabold truncate">Hello, {firstName}</h1>
           <button
             type="button"
             onClick={() => refetch()}
             aria-label="Refresh"
-            className="w-10 h-10 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mr-2 shrink-0"
+            className="tap w-11 h-11 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mr-2 shrink-0"
           >
             <RefreshCw size={18} className={isFetching ? 'animate-spin' : ''} />
           </button>
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="tap bg-white text-primary h-10 pl-2.5 pr-3.5 rounded-full flex items-center text-sm font-bold shrink-0"
+            aria-label="Create a subject"
+            className="tap bg-white text-primary h-11 pl-3 pr-4 rounded-full flex items-center text-sm font-bold shrink-0"
           >
-            <Plus size={18} className="mr-1" />
-            New
+            <Plus size={18} className="mr-1.5" />
+            New subject
           </button>
         </div>
 
@@ -336,7 +332,7 @@ export default function HomePage() {
               : 'No session running. Tap Start on a subject when the class is ready.'}
           </p>
         </div>
-      </header>
+      </Hero>
 
       {subjects.length > 0 && (
         <div className="px-4 mt-4">
@@ -438,7 +434,7 @@ export default function HomePage() {
             action={<Button title="Create Subject" icon={Plus} onClick={() => setShowCreate(true)} />}
           />
         </div>
-      ) : showYearCards ? null : listed.length === 0 ? (
+      ) : showYearCards ? null : filtered.length === 0 ? (
         <div className="px-4">
           <EmptyState
             icon={searching ? SearchX : BookOpen}
@@ -467,15 +463,21 @@ export default function HomePage() {
         </div>
       ) : (
         <div className="px-4 mt-4">
-          {listed.map((subject) => (
-            <SubjectCard
-              key={subject.id}
-              subject={subject}
-              live={liveSubject?.id === subject.id}
-              onOpen={() => navigate(`/subject/${subject.id}`)}
-              onStart={() => handleStartPress(subject)}
-            />
-          ))}
+          {listEntries.map((entry) =>
+            entry.kind === 'header' ? (
+              <SectionLabel key={`header-${entry.key}`} className="px-1 mt-4 mb-3">
+                {entry.label.toUpperCase()} · {entry.count}
+              </SectionLabel>
+            ) : (
+              <SubjectCard
+                key={entry.subject.id}
+                subject={entry.subject}
+                live={liveSubject?.id === entry.subject.id}
+                onOpen={() => navigate(`/subject/${entry.subject.id}`)}
+                onStart={() => handleStartPress(entry.subject)}
+              />
+            )
+          )}
         </div>
       )}
 
@@ -537,20 +539,20 @@ function SubjectCard({ subject, live, onOpen, onStart }: { subject: Subject; liv
     <div className={`bg-light-card rounded-3xl p-4 border shadow-card mb-3 ${live ? 'border-success' : 'border-light-border'}`}>
       <button type="button" onClick={onOpen} className="w-full flex items-center text-left" aria-label={`Open ${subject.name}`}>
         <span
-          className="w-[46px] h-[46px] rounded-2xl flex items-center justify-center mr-3 shrink-0"
+          className="w-[52px] h-[52px] rounded-2xl flex items-center justify-center mr-3 shrink-0"
           style={{ backgroundColor: '#F0EBFA', color: '#5632B5' }}
         >
-          <BookOpen size={21} strokeWidth={2} />
+          <BookOpen size={22} strokeWidth={2} />
         </span>
         <span className="flex-1 min-w-0 mr-2">
-          <span className="block text-light-text font-bold text-base leading-5 line-clamp-2">{subject.name}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
-            <span className="bg-light px-2 py-0.5 rounded-md text-light-muted text-[11px] font-bold tracking-wide shrink-0">{subject.code}</span>
-            <span className="text-light-muted text-xs font-medium">{subjectMeta(subject)}</span>
+          <span className="block text-light-text font-bold text-[16px] truncate">{subject.name}</span>
+          <span className="flex items-center mt-1 min-w-0">
+            <span className="bg-light px-2 py-0.5 rounded-md mr-2 text-light-muted text-[11px] font-bold tracking-wide shrink-0">{subject.code}</span>
+            <span className="text-light-muted text-xs font-medium truncate">{subjectMeta(subject)}</span>
           </span>
         </span>
         {live && (
-          <span className="bg-success-bg text-success px-3 h-8 rounded-full flex items-center mr-1 text-[11px] font-bold tracking-wide">
+          <span className="bg-success-bg text-success px-3 h-8 rounded-full flex items-center mr-1 text-[11px] font-bold tracking-wide shrink-0">
             <span className="w-2 h-2 rounded-full bg-success mr-2" />
             LIVE
           </span>
@@ -602,13 +604,17 @@ function AcademicYearCard({
   const terms = [odd > 0 ? `Odd ${odd}` : '', even > 0 ? `Even ${even}` : ''].filter(Boolean).join(' · ');
   return (
     <button type="button" onClick={onOpen} className="tap w-full text-left block mb-3" aria-label={`Academic year ${label}`}>
-      <div className={`bg-light-card rounded-3xl p-4 border shadow-card flex items-center ${isCurrent ? 'border-primary/40' : 'border-light-border'}`}>
-        <span className="w-[46px] h-[46px] rounded-2xl bg-light-primaryBg text-primary flex items-center justify-center mr-3 shrink-0">
+      <div className={`bg-light-card rounded-3xl p-4 border shadow-card flex items-center ${isCurrent ? 'border-primary' : 'border-light-border'}`}>
+        <span
+          className={`w-[52px] h-[52px] rounded-2xl flex items-center justify-center mr-3 shrink-0 ${
+            isCurrent ? 'bg-light-primaryBg text-primary' : 'bg-light text-light-muted'
+          }`}
+        >
           <CalendarDays size={22} />
         </span>
         <span className="flex-1 min-w-0 mr-2">
           <span className="flex items-center flex-wrap gap-1.5">
-            <span className="text-light-text font-bold text-base">{label}</span>
+            <span className="text-light-text font-extrabold text-[18px]">{label}</span>
             {isCurrent && <span className="bg-light-primaryBg text-primary px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide">CURRENT</span>}
             {live && (
               <span className="bg-success-bg text-success px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide flex items-center">
